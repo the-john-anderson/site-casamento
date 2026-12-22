@@ -1,0 +1,78 @@
+# Camada de produção, sempre junto da base:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Os valores vêm do .env na raiz (modelo em .env.example). Faltou um obrigatório, o Compose nem sobe.
+services:
+  backend:
+    environment:
+      POKEMART_ENVIRONMENT: production
+      POKEMART_COOKIE_SECURE: "true"
+      POKEMART_PAYMENT_PROVIDER: asaas
+      POKEMART_ASAAS_BASE_URL: ${POKEMART_ASAAS_BASE_URL:?defina POKEMART_ASAAS_BASE_URL no .env}
+      POKEMART_ASAAS_API_KEY: ${POKEMART_ASAAS_API_KEY:?defina POKEMART_ASAAS_API_KEY no .env}
+      POKEMART_ASAAS_WEBHOOK_TOKEN: ${POKEMART_ASAAS_WEBHOOK_TOKEN:?defina POKEMART_ASAAS_WEBHOOK_TOKEN no .env}
+      POKEMART_ASAAS_SPLIT: ${POKEMART_ASAAS_SPLIT:-}
+      POKEMART_EMAIL_PROVIDER: resend
+      POKEMART_RESEND_API_KEY: ${POKEMART_RESEND_API_KEY:?defina POKEMART_RESEND_API_KEY no .env}
+      POKEMART_EMAIL_FROM: ${POKEMART_EMAIL_FROM:?defina POKEMART_EMAIL_FROM no .env}
+      POKEMART_COUPLE_EMAILS: ${POKEMART_COUPLE_EMAILS:?defina POKEMART_COUPLE_EMAILS no .env}
+      POKEMART_ADMIN_AUTH_MODE: cloudflare
+      POKEMART_ADMIN_EMAILS: ${POKEMART_ADMIN_EMAILS:?defina POKEMART_ADMIN_EMAILS no .env}
+      POKEMART_CF_ACCESS_TEAM_DOMAIN: ${POKEMART_CF_ACCESS_TEAM_DOMAIN:?defina POKEMART_CF_ACCESS_TEAM_DOMAIN no .env}
+      POKEMART_CF_ACCESS_AUD: ${POKEMART_CF_ACCESS_AUD:?defina POKEMART_CF_ACCESS_AUD no .env}
+      POKEMART_IDEMPOTENCY_SECRET: ${POKEMART_IDEMPOTENCY_SECRET:?defina POKEMART_IDEMPOTENCY_SECRET no .env}
+      # Vazio = padrão do app: 10 pedidos a cada 10 minutos e 240 chamadas por minuto, por IP.
+      POKEMART_RATE_LIMIT_ORDERS: ""
+      POKEMART_RATE_LIMIT_REQUESTS: ""
+    # "egress" dá saída para Asaas, Resend e as chaves públicas do Cloudflare Access.
+    networks: [internal, egress]
+
+  frontend:
+    build:
+      args:
+        SITE_URL: ${SITE_URL:?defina SITE_URL no .env}
+    # Nenhuma porta no servidor: só o cloudflared chega aqui.
+    ports: !reset []
+    networks: !override [internal, tunnel]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: [tunnel, --no-autoupdate, --metrics, "127.0.0.1:2000", run]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?defina CLOUDFLARE_TUNNEL_TOKEN no .env}
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      egress:
+      tunnel:
+        # O nginx só aceita CF-Connecting-IP deste endereço (frontend/nginx/nginx.conf).
+        ipv4_address: 10.89.250.2
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+networks:
+  egress:
+  tunnel:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.89.250.0/28
+          # Os outros containers recebem IP só daqui. Sem isto, o frontend sobe antes e toma o do cloudflared.
+          ip_range: 10.89.250.8/29

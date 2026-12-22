@@ -1,0 +1,39 @@
+# Ambiente de desenvolvimento dos scripts (lint, tipos e testes). Os scripts em si são PEP 723 e rodam
+# sozinhos com "uv run scripts/<nome>.py".
+[project]
+name = "pokemart-scripts"
+version = "1.0.0"
+description = "Ferramentas de mídia e backup da Poké Mart de Casamento"
+requires-python = ">=3.13"
+dependencies = ["pillow==13.0.0"]
+
+[dependency-groups]
+dev = [
+    "basedpyright==1.40.2",
+    "numpy==2.5.5", # só para os tipos do Pillow, que referenciam numpy
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+
+[tool.basedpyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+include = ["."]
+exclude = [".venv", "**/__pycache__"]
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "error"
+strictListInference = true
+strictDictionaryInference = true
+strictSetInference = true
+reportAny = "error"
+reportExplicitAny = "error"
+reportUnusedCallResult = "error"

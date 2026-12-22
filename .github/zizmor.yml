@@ -1,0 +1,5 @@
+rules:
+  dependabot-cooldown:
+    # Decisão do projeto (AGENTS.md, seção 5): sempre a última versão estável, sem período de espera.
+    # O Dependabot aqui só abre PRs de segurança, que não devem esperar.
+    disable: true

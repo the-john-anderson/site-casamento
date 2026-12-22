@@ -1,0 +1,17 @@
+extends: default
+
+ignore: |
+  node_modules/
+  .venv/
+
+rules:
+  # "on:" é chave obrigatória dos workflows, não um booleano.
+  truthy:
+    check-keys: false
+  # Comandos e digests não cabem em 80 colunas.
+  line-length:
+    max: 160
+  document-start: disable
+  # Formato do comentário de versão das actions: "@sha # vX".
+  comments:
+    min-spaces-from-content: 1

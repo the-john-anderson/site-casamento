@@ -1,0 +1,10 @@
+# Lista de permissões: só entra o que a imagem usa.
+*
+!pyproject.toml
+!uv.lock
+!app
+!data
+**/__pycache__
+**/*.py[cod]
+**/.env*
+**/*.db*

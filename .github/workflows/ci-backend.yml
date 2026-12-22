@@ -1,0 +1,122 @@
+name: CI Backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # renovate: datasource=pypi depName=uv
+  UV_VERSION: 0.14.0
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  quality:
+    name: Backend / qualidade
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: backend
+          enable-cache: true
+          # Relativo ao working-directory acima.
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run --no-sync ruff check --output-format=github .
+      - name: Formatação
+        run: uv run --no-sync ruff format --check .
+      - name: Tipos
+        run: uv run --no-sync basedpyright
+      - name: Camadas
+        run: uv run --no-sync lint-imports
+      - name: Dependências declaradas
+        run: uv run --no-sync deptry .
+      - name: Código morto
+        run: uv run --no-sync vulture
+      - name: Slots
+        # Pelo "python -m" a pasta atual entra no sys.path; o projeto não é instalado como pacote.
+        run: uv run --no-sync python -m slotscheck -m app
+
+  tests:
+    name: Backend / testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # O diff-cover compara com a base do PR.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: backend
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Testes com cobertura
+        env:
+          PYTHONDEVMODE: "1"
+        run: uv run --no-sync pytest
+      - name: Cobertura das linhas alteradas
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: uv run --no-sync diff-cover coverage.xml --compare-branch="origin/${BASE_REF}" --fail-under=90
+
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scripts
+    env:
+      # renovate: datasource=docker depName=koalaman/shellcheck
+      SHELLCHECK_IMAGE: koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
+      # A mesma imagem do container de backup (backend/Dockerfile).
+      # renovate: datasource=docker depName=public.ecr.aws/docker/library/alpine
+      ALPINE_IMAGE: public.ecr.aws/docker/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: scripts
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Instala o ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check --output-format=github .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync basedpyright
+      - run: uv run --no-sync pytest
+      - name: Confere os assets do site
+        run: uv run --no-sync python generate_placeholders.py --check
+      - name: ShellCheck
+        run: |
+          docker run --rm --network none -v "${GITHUB_WORKSPACE}:/mnt:ro" "${SHELLCHECK_IMAGE}" -x \
+            scripts/sqlite_backup.sh scripts/tests/sqlite_backup_test.sh
+      - name: Teste do backup
+        run: |
+          docker run --rm -v "${GITHUB_WORKSPACE}/scripts:/scripts:ro" "${ALPINE_IMAGE}" \
+            sh -c 'apk add --no-cache sqlite && /scripts/tests/sqlite_backup_test.sh'

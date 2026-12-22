@@ -1,0 +1,60 @@
+# Entrada única: frontend/.husky/pre-commit chama "pre-commit run". Não use "pre-commit install".
+# Todos os hooks são locais e pinados por versão exata ou digest: as versões do Python vêm de backend/uv.lock.
+minimum_pre_commit_version: "4.0.0"
+default_stages: [pre-commit]
+fail_fast: false
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check --fix
+        language: system
+        entry: uv run --project backend --locked ruff check --fix --force-exclude
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: ruff-format
+        name: ruff format
+        language: system
+        entry: uv run --project backend --locked ruff format --force-exclude
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: basedpyright
+        name: basedpyright
+        language: system
+        entry: uv run --directory backend --locked basedpyright
+        files: ^backend/.*\.(py|toml)$
+        pass_filenames: false
+
+      - id: gitleaks
+        name: gitleaks (arquivos preparados)
+        language: docker_image
+        # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
+        entry: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        args: [git, --pre-commit, --staged, --redact, --no-banner, --verbose]
+        pass_filenames: false
+        always_run: true
+
+      - id: codespell
+        name: codespell
+        language: system
+        # renovate: datasource=pypi depName=codespell
+        entry: uvx codespell@2.4.3 --config .codespellrc
+        types: [text]
+
+      - id: yamllint
+        name: yamllint
+        language: system
+        # renovate: datasource=pypi depName=yamllint
+        entry: uvx yamllint@1.38.0 --strict
+        types: [yaml]
+
+      - id: actionlint
+        name: actionlint
+        language: docker_image
+        # renovate: datasource=docker depName=rhysd/actionlint
+        entry: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        files: ^\.github/workflows/
+        pass_filenames: false

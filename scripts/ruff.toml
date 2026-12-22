@@ -1,0 +1,21 @@
+target-version = "py313"
+line-length = 120
+
+[lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # conflita com o ruff format
+  "D203",   # incompatível com D211
+  "D213",   # incompatível com D212
+  "INP001", # scripts avulsos (PEP 723), não um pacote importável
+]
+
+[lint.per-file-ignores]
+# S603 acusa todo subprocess com argumento variável. Aqui é sempre lista de argumentos, sem shell, e o executável
+# vem de shutil.which.
+"pixel_postprocess.py" = ["S603"]
+"tests/*.py" = [
+  "PLR2004", # valores esperados literais deixam a asserção legível
+  "S101",    # assert é a API do pytest
+  "S603",    # idem acima: ffmpeg de teste, sem shell
+]

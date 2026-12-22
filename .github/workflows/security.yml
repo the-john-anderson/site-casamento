@@ -1,0 +1,166 @@
+name: Segurança
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # renovate: datasource=pypi depName=uv
+  UV_VERSION: 0.14.0
+  # renovate: datasource=node-version depName=node
+  NODE_VERSION: 26.15.1
+  # renovate: datasource=docker depName=semgrep/semgrep
+  SEMGREP_IMAGE: semgrep/semgrep:1.190.0-nonroot@sha256:450e7629f8bf35e13a25f1a0824c8cfebdebd08e7325823d8ac2cc8be189de45
+  # renovate: datasource=docker depName=ghcr.io/gitleaks/gitleaks
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  # renovate: datasource=docker depName=rhysd/actionlint
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+  # renovate: datasource=docker depName=ghcr.io/zizmorcore/zizmor
+  ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+  # renovate: datasource=docker depName=ghcr.io/hadolint/hadolint
+  HADOLINT_IMAGE: ghcr.io/hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569
+  # renovate: datasource=docker depName=ghcr.io/aquasecurity/trivy
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  python-deps:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: backend
+          enable-cache: true
+          # Relativo ao working-directory acima.
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Audita os locks de backend/ e scripts/
+        run: |
+          audit() {
+            local project="$1" requirements="${RUNNER_TEMP}/$1.txt"
+            shift
+            uv export --project "../${project}" --locked --quiet --all-groups --no-emit-project \
+              --format requirements-txt --output-file "${requirements}"
+            uv run --no-sync pip-audit --strict --disable-pip --require-hashes --requirement "${requirements}" "$@"
+          }
+          audit backend
+          # CVE-2026-137940 (Pillow, moderada, sem correção publicada em 22/12/2026): divisão no ImageMath, módulo que
+          # os scripts não usam, e o Pillow não vai para nenhuma imagem de produção. Exceção aprovada pelo dono do
+          # repositório; remova-a assim que houver versão corrigida.
+          audit scripts --ignore-vuln CVE-2026-137940
+
+  node-deps:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Tudo, severidade alta ou crítica
+        run: npm audit --package-lock-only --audit-level=high
+      - name: Produção, qualquer severidade
+        run: npm audit --package-lock-only --omit=dev --audit-level=info
+
+  semgrep:
+    name: Semgrep (OWASP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # As quatro regras excluídas pedem um período de espera para versões novas, o contrário da decisão do
+      # projeto de usar sempre a última versão estável (AGENTS.md, seção 5).
+      - run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "${GITHUB_WORKSPACE}:/src:ro" -w /src \
+            "${SEMGREP_IMAGE}" semgrep scan --error --metrics=off --disable-version-check \
+            --config p/owasp-top-ten --config p/python --config p/typescript \
+            --config p/dockerfile --config p/github-actions \
+            --exclude-rule package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown \
+            --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age \
+            --exclude-rule package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age \
+            --exclude-rule package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown \
+            .
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Histórico completo: um segredo apagado depois continua vazado.
+          fetch-depth: 0
+      - run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "${GITHUB_WORKSPACE}:/repo:ro" \
+            "${GITLEAKS_IMAGE}" git --redact --no-banner --verbose /repo
+
+  config:
+    name: Workflows e configuração
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm --network none -v "${GITHUB_WORKSPACE}:/repo:ro" -w /repo "${ACTIONLINT_IMAGE}" -color
+      - name: zizmor
+        run: |
+          docker run --rm --network none -v "${GITHUB_WORKSPACE}:/repo:ro" -w /repo \
+            "${ZIZMOR_IMAGE}" --offline --persona=pedantic --config .github/zizmor.yml .github
+      - name: hadolint
+        run: |
+          docker run --rm --network none -v "${GITHUB_WORKSPACE}:/repo:ro" -w /repo \
+            "${HADOLINT_IMAGE}" hadolint backend/Dockerfile frontend/Dockerfile
+      - name: Compose de produção
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config --no-interpolate --quiet
+      - name: trivy config
+        run: |
+          docker run --rm -v "${GITHUB_WORKSPACE}:/repo:ro" -w /repo "${TRIVY_IMAGE}" config \
+            --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/node_modules' .
+
+  images:
+    name: Trivy (imagens)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Constrói as imagens
+        run: docker compose build
+      - name: Verifica cada imagem
+        run: |
+          for image in pokemart-backend pokemart-frontend pokemart-backup; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+              -v "${RUNNER_TEMP}/trivy:/root/.cache/trivy" "${TRIVY_IMAGE}" image \
+              --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${image}:local"
+          done

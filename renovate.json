@@ -1,0 +1,88 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Atualizações comuns de versão, sempre para a última estável e sem período de espera. CVEs são do Dependabot.",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests", ":semanticCommits"],
+  "timezone": "America/Sao_Paulo",
+  "labels": ["dependências"],
+  "rangeStrategy": "bump",
+  "prConcurrentLimit": 6,
+  "vulnerabilityAlerts": { "enabled": false },
+  "pep723": { "managerFilePatterns": ["/^scripts/[^/]+\\.py$/"] },
+  "lockFileMaintenance": { "enabled": true, "schedule": ["* 5-8 * * 1"] },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Imagens e ferramentas pinadas em variáveis dos workflows e nos hooks do pre-commit",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/", "/^\\.pre-commit-config\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\s+(?:[A-Z_]+|entry): \\S+?:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>pypi|node-version) depName=(?<depName>\\S+)\\s+[A-Z_]+: (?<currentValue>\\S+)",
+        "# renovate: datasource=(?<datasource>pypi) depName=(?<depName>\\S+)\\s+entry: uvx [a-z-]+@(?<currentValue>\\S+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "O Angular 22 exige TypeScript < 6.1 (peerDependency do @angular/compiler-cli)",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1"
+    },
+    {
+      "description": "O projeto fica no Python 3.15: trocar de minor exige conferir as wheels de todas as dependências",
+      "matchPackageNames": ["python", "public.ecr.aws/docker/library/python"],
+      "allowedVersions": "/^3\\.15(\\.\\d+)?(-slim-trixie)?$/"
+    },
+    {
+      "description": "Node só em versões LTS (major par)",
+      "matchPackageNames": ["node", "public.ecr.aws/docker/library/node", "@types/node"],
+      "allowedVersions": "/^\\d*[02468]\\./"
+    },
+    {
+      "description": "nginx só no ramo estável (minor par)",
+      "matchPackageNames": ["public.ecr.aws/docker/library/nginx"],
+      "allowedVersions": "/^1\\.\\d*[02468]\\./"
+    },
+    {
+      "description": "As versões do Node andam juntas (Dockerfile e workflows)",
+      "matchPackageNames": ["node", "public.ecr.aws/docker/library/node"],
+      "groupName": "node"
+    },
+    {
+      "description": "As versões do uv andam juntas (Dockerfile e workflows)",
+      "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv"],
+      "groupName": "uv"
+    },
+    {
+      "description": "O Pillow aparece no pyproject e no cabeçalho PEP 723 dos scripts: as três versões andam juntas",
+      "matchPackageNames": ["pillow"],
+      "groupName": "pillow"
+    },
+    {
+      "description": "O Alpine do backup anda junto no Dockerfile e no teste do CI",
+      "matchPackageNames": ["public.ecr.aws/docker/library/alpine"],
+      "groupName": "alpine"
+    },
+    {
+      "groupName": "angular",
+      "matchPackageNames": ["@angular/**", "angular-eslint", "@angular-eslint/**"]
+    },
+    {
+      "groupName": "ferramentas do frontend",
+      "matchManagers": ["npm"],
+      "matchPackageNames": [
+        "eslint", "@eslint/**", "eslint-**", "typescript-eslint", "prettier", "prettier-**", "husky", "lint-staged",
+        "vitest", "@vitest/**", "jsdom", "@playwright/**", "@axe-core/**", "tailwindcss", "@tailwindcss/**", "postcss"
+      ]
+    },
+    {
+      "groupName": "ferramentas do backend",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["dependency-groups"]
+    },
+    {
+      "groupName": "github actions",
+      "matchManagers": ["github-actions"]
+    }
+  ]
+}
