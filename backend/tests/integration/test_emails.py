@@ -22,7 +22,9 @@ COMPOSER = ThemedEmailComposer(couple_emails=COUPLE)
 
 
 def _queued(kind: EmailKind) -> OutboxEmail:
-    return OutboxEmail(id=OutboxId(uuid7()), order_id=OrderId(uuid7()), kind=kind, attempts=0)
+    return OutboxEmail(
+        id=OutboxId(uuid7()), order_id=OrderId(uuid7()), kind=kind, attempts=0, created_at=datetime.now(UTC)
+    )
 
 
 def _message() -> EmailMessage:
@@ -110,7 +112,9 @@ async def test_resend_request() -> None:
         (reply(429), True),
         (reply(409), True),
         (reply(500), True),
-        (reply(401), False),
+        # Chave trocada ou domínio por verificar: o defeito é da conta, e a mensagem sai depois do conserto.
+        (reply(401), True),
+        (reply(403), True),
         (reply(422), False),
     ],
 )

@@ -18,6 +18,16 @@ ACCEPTED = [
     "Dia 29.05.2027 é nosso",
     "nota 10/10",
     "Vida longa!\n\nBeijos",
+    "Já marquei a data: 29/05/2027! Contem comigo.",
+    "Salvem a data: 29/05",
+    "Data: maio/2027. Parabéns!",
+    "Que a melhor data: sábado/domingo chegue logo",
+    "Desço naquele ponto com a família",
+    "Neste exato ponto com emoção",
+    "Cheguei a tal ponto com vocês que choro",
+    "Chegaram àquele ponto com amor",
+    "te amo.de coração",
+    "que festa.lol demais",
 ]
 LINKS = [
     "http://x.y",
@@ -44,6 +54,15 @@ LINKS = [
     "site\u3002com",
     "chama no te.me",
     "192.168.0.1",
+    "data:text/html;base64,AAAA",
+    "data: image/png;base64,xx",
+    "loja ponto com a promoção",
+    "acesse golpe.icu",
+    "acesse golpe.icu agora",
+    "acesse golpe.monster agora",
+    "acesse golpe.win",
+    "acesse golpe.de",
+    "acesse golpe.social!",
 ]
 HTML = ["<b>oi</b>", "</div>", "<!-- oi", "<img src=x onerror=alert(1)", "\uff1cscript\uff1e"]
 UNICODE_ABUSE = [

@@ -78,9 +78,9 @@ class SqliteOrderRepository:
     async def claim_charge(self, order_id: OrderId) -> bool:
         async with self._database.transaction() as connection:
             cursor = await connection.execute(
-                "UPDATE orders SET charge_state = 'in_flight' "
+                "UPDATE orders SET charge_state = 'in_flight', charge_attempted_at = :now "
                 "WHERE id = :id AND charge_state = 'not_charged' AND status = 'pending'",
-                {"id": str(order_id)},
+                {"id": str(order_id), "now": timestamp(datetime.now(UTC))},
             )
             return cursor.rowcount == 1
 
@@ -115,25 +115,26 @@ class SqliteOrderRepository:
                 {"id": str(order_id)},
             )
 
-    async def unconfirmed_orders(self, *, created_before: datetime, limit: int) -> tuple[UnconfirmedOrder, ...]:
+    async def unconfirmed_orders(self, *, attempted_before: datetime, limit: int) -> tuple[UnconfirmedOrder, ...]:
         async with self._database.read() as connection:
             rows = await fetch_all(
                 connection,
                 "SELECT id, idempotency_key FROM orders WHERE status = 'pending' AND charge_state <> 'created' "
-                "AND created_at < :before ORDER BY created_at LIMIT :n",
-                {"before": timestamp(created_before), "n": limit},
+                "AND coalesce(charge_attempted_at, created_at) < :before ORDER BY created_at LIMIT :n",
+                {"before": timestamp(attempted_before), "n": limit},
             )
         return tuple(
             UnconfirmedOrder(id=OrderId(UUID(str(row["id"]))), idempotency_key=UUID(str(row["idempotency_key"])))
             for row in rows
         )
 
-    async def expire_unconfirmed(self, order_id: OrderId) -> bool:
+    async def expire_unconfirmed(self, order_id: OrderId, *, attempted_before: datetime) -> bool:
         async with self._database.transaction() as connection:
             cursor = await connection.execute(
                 "UPDATE orders SET status = 'expired' "
-                "WHERE id = :id AND status = 'pending' AND charge_state <> 'created'",
-                {"id": str(order_id)},
+                "WHERE id = :id AND status = 'pending' AND charge_state <> 'created' "
+                "AND coalesce(charge_attempted_at, created_at) < :before",
+                {"id": str(order_id), "before": timestamp(attempted_before)},
             )
             return cursor.rowcount == 1
 

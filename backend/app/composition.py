@@ -71,6 +71,9 @@ def build_services(settings: Settings) -> Services:
         orders=orders,
         gateway=gateway,
         fingerprint_key=settings.idempotency_secret,
+        card_declines=SlidingWindowLimiter(
+            limit=settings.rate_limit_card_declines, window_seconds=settings.rate_limit_card_declines_window_seconds
+        ),
     )
     email_worker = EmailOutboxWorker(
         outbox=SqliteEmailOutbox(database),

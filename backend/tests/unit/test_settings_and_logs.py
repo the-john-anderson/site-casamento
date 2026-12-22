@@ -31,7 +31,7 @@ def _production(**changes: object) -> dict[str, object]:
         "asaas_webhook_token": SecretStr(LONG_SECRET),
         "email_provider": "resend",
         "resend_api_key": SecretStr(LONG_SECRET),
-        "email_from": "Lojinha <lojinha@example.com>",
+        "email_from": "Lojinha <lojinha@loja.test>",
         "couple_emails": "john@example.com, laila@example.com",
         "admin_auth_mode": "cloudflare",
         "cf_access_team_domain": "https://noivos.cloudflareaccess.com",
@@ -109,6 +109,45 @@ def test_production_requires_explicit_values(missing: str) -> None:
     del values[missing]
     with pytest.raises(ValidationError):
         _ = Settings.model_validate(values)
+
+
+@pytest.mark.parametrize("sender", ["lojinha@loja.test", "Lojinha <lojinha@loja.test>", "Poké Mart <a@mail.loja.test>"])
+def test_production_accepts_a_real_sender(sender: str) -> None:
+    assert Settings.model_validate(_production(email_from=sender)).email_from == sender
+
+
+@pytest.mark.parametrize(
+    "sender",
+    [
+        "Lojinha",
+        " ",
+        "Lojinha <lojinha@loja.test",
+        "Lojinha lojinha@loja.test",
+        "Lojinha <lojinha>",
+        "Lojinha <lojinha@loja.test> ",
+        "Loji<nha <lojinha@loja.test>",
+        "Lojinha\n<lojinha@loja.test>",
+        "lojinha@loja.test\n",
+        "a\nb",
+    ],
+)
+def test_a_malformed_sender_is_refused_at_startup(sender: str) -> None:
+    with pytest.raises(ValidationError, match="email_from"):
+        _ = Settings.model_validate({"email_from": sender})
+
+
+@pytest.mark.parametrize(
+    "sender",
+    [
+        "Lojinha <lojinha@example.com>",
+        "lojinha@Mail.Example.com",
+        "Poké Mart de Casamento <lojinha@seu-dominio.example>",
+    ],
+)
+def test_production_refuses_the_sender_of_the_template(sender: str) -> None:
+    assert Settings.model_validate({"email_from": sender}).email_from == sender
+    with pytest.raises(ValidationError, match="EMAIL_FROM"):
+        _ = Settings.model_validate(_production(email_from=sender))
 
 
 def test_split_uses_exactly_one_value() -> None:

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Bem acima do tempo máximo de uma cobrança e do atraso normal de um webhook.
+# Conta da última tentativa de cobrança. Bem acima do que ela pode demorar e do atraso normal de um webhook.
 UNCONFIRMED_TTL: Final = timedelta(hours=1)
 _INTERVAL_SECONDS: Final = 300.0
 
@@ -32,7 +32,7 @@ class OrderSweeper:
             await asyncio.sleep(_INTERVAL_SECONDS)
 
     async def sweep(self) -> int:
-        expired = await self._checkout.expire_unconfirmed(created_before=datetime.now(UTC) - UNCONFIRMED_TTL)
+        expired = await self._checkout.expire_unconfirmed(attempted_before=datetime.now(UTC) - UNCONFIRMED_TTL)
         for order_id in expired:
             logger.info("order_expired_without_charge", extra={"order_id": str(order_id)})
             self._notifier.notify(order_id)

@@ -2,12 +2,14 @@
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Final, override
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
 
 from app.domain.models import Charge, Order, OrderId, PaymentCapabilities, PlaceOrder
+from app.infra.db.rows import fetch_all
 from app.infra.payments.mock import MockPaymentGateway
 from tests.factories import PlaceOrderFactory, pix_payload
 
@@ -58,6 +60,16 @@ async def place(world: World, command: PlaceOrder | None = None, *, key: UUID | 
         command or PlaceOrderFactory.build(), idempotency_key=key or uuid4(), client_ip="203.0.113.7"
     )
     return placed.order
+
+
+async def next_email_at(world: World) -> datetime | None:
+    """Quando vence o próximo e-mail da fila; `None` se não sobrou nenhum por enviar."""
+    async with world.database.read() as connection:
+        rows = await fetch_all(
+            connection, "SELECT min(next_attempt_at) AS due FROM email_outbox WHERE status = 'pending'", {}
+        )
+    due = rows[0]["due"]
+    return None if due is None else datetime.fromisoformat(str(due))
 
 
 @dataclass

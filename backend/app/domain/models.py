@@ -438,6 +438,7 @@ class OutboxEmail(DomainModel):
     order_id: OrderId
     kind: EmailKind
     attempts: int
+    created_at: datetime
 
 
 class EmailMessage(DomainModel):

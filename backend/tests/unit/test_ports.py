@@ -17,6 +17,7 @@ from app.infra.email.services import MockEmailService, ResendEmailService
 from app.infra.notifier import InProcessNotifier
 from app.infra.payments.asaas import AsaasPaymentGateway
 from app.infra.payments.mock import MockPaymentGateway
+from app.infra.security.rate_limit import SlidingWindowLimiter
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,6 +35,7 @@ ADAPTERS: Final[list[tuple[type, type]]] = [
     (ports.OrderNotifier, InProcessNotifier),
     (ports.Wakeable, EmailOutboxWorker),
     (ports.EmailComposer, ThemedEmailComposer),
+    (ports.AttemptWindow, SlidingWindowLimiter),
 ]
 
 

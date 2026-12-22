@@ -19,6 +19,8 @@ from pydantic import (
     Field,
     SecretStr,
     StringConstraints,
+    TypeAdapter,
+    ValidationError,
     model_validator,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -32,6 +34,8 @@ _MIN_API_KEY_LENGTH: Final = 16
 _FULL_PERCENT: Final = 100
 # A maior faixa privada é a fc00::/7; uma ainda mais larga só pode ser engano, como 0.0.0.0/1 com 128.0.0.0/1.
 _WIDEST_PROXY_PREFIX: Final = 7
+_NAMED_SENDER: Final = re.compile(r"[^<>]*[^<>\s] *<(?P<address>[^<>]+)>")
+_emails: TypeAdapter[str] = TypeAdapter(Email)
 
 type Network = IPv4Network | IPv6Network
 
@@ -83,7 +87,31 @@ def _check_header_secret(value: SecretStr) -> SecretStr:
     return value
 
 
+def _sender_address(sender: str) -> str:
+    match = _NAMED_SENDER.fullmatch(sender)
+    return match["address"] if match else sender
+
+
+def _check_sender(value: str) -> str:
+    """Um remetente malformado só apareceria quando o primeiro presente pago tentasse mandar os e-mails."""
+    message = "use só o endereço ou o formato Nome <endereço>"
+    if not value.isprintable():
+        raise ValueError(message)
+    try:
+        _ = _emails.validate_python(_sender_address(value))
+    except ValidationError:
+        raise ValueError(message) from None
+    return value
+
+
+def _is_placeholder(sender: str) -> bool:
+    """Domínios reservados para exemplos, como o do modelo do .env."""
+    domain = _sender_address(sender).rpartition("@")[2].lower()
+    return f".{domain}".endswith((".example", ".example.com"))
+
+
 HeaderSecret = Annotated[SecretStr, AfterValidator(_check_header_secret)]
+Sender = Annotated[str, StringConstraints(max_length=320), AfterValidator(_check_sender)]
 
 
 class Settings(BaseSettings):
@@ -113,7 +141,7 @@ class Settings(BaseSettings):
 
     email_provider: Literal["mock", "resend"] = "mock"
     resend_api_key: HeaderSecret | None = None
-    email_from: Annotated[str, StringConstraints(max_length=320)] = "Poké Mart de Casamento <lojinha@example.com>"
+    email_from: Sender = "Poké Mart de Casamento <lojinha@example.com>"
     couple_emails: Annotated[tuple[Email, ...], NoDecode, BeforeValidator(_split_commas)] = ()
 
     admin_auth_mode: Literal["dev", "cloudflare"] = "dev"
@@ -129,6 +157,8 @@ class Settings(BaseSettings):
 
     rate_limit_orders: Annotated[int, Field(ge=1)] = 10
     rate_limit_orders_window_seconds: Annotated[int, Field(ge=1)] = 600
+    rate_limit_card_declines: Annotated[int, Field(ge=1)] = 30
+    rate_limit_card_declines_window_seconds: Annotated[int, Field(ge=1)] = 600
     rate_limit_requests: Annotated[int, Field(ge=1)] = 240
     rate_limit_requests_window_seconds: Annotated[int, Field(ge=1)] = 60
     max_body_bytes: Annotated[int, Field(ge=1024)] = 32 * 1024
@@ -191,6 +221,7 @@ class Settings(BaseSettings):
             ),
             (not self.couple_emails, "COUPLE_EMAILS é obrigatório em produção"),
             ("email_from" not in given, "EMAIL_FROM é obrigatório em produção"),
+            (_is_placeholder(self.email_from), "EMAIL_FROM ainda usa o domínio de exemplo"),
             ("asaas_webhook_token" not in given, "ASAAS_WEBHOOK_TOKEN é obrigatório em produção"),
             (
                 "idempotency_secret" not in given or _is_short(self.idempotency_secret, _MIN_SECRET_LENGTH),

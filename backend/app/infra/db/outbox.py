@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -7,8 +8,6 @@ from app.domain.models import EmailKind, OrderId, OutboxEmail, OutboxId
 from app.infra.db.rows import fetch_all, timestamp
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from app.infra.db.database import Database
 
 
@@ -19,6 +18,7 @@ class _OutboxRow(BaseModel):
     order_id: UUID
     kind: EmailKind
     attempts: int
+    created_at: datetime
 
 
 _rows: TypeAdapter[list[_OutboxRow]] = TypeAdapter(list[_OutboxRow])
@@ -32,12 +32,18 @@ class SqliteEmailOutbox:
         async with self._database.read() as connection:
             rows = await fetch_all(
                 connection,
-                "SELECT id, order_id, kind, attempts FROM email_outbox "
+                "SELECT id, order_id, kind, attempts, created_at FROM email_outbox "
                 "WHERE status = 'pending' AND next_attempt_at <= :now ORDER BY next_attempt_at, id LIMIT :n",
                 {"now": timestamp(now), "n": limit},
             )
         return tuple(
-            OutboxEmail(id=OutboxId(row.id), order_id=OrderId(row.order_id), kind=row.kind, attempts=row.attempts)
+            OutboxEmail(
+                id=OutboxId(row.id),
+                order_id=OrderId(row.order_id),
+                kind=row.kind,
+                attempts=row.attempts,
+                created_at=row.created_at,
+            )
             for row in _rows.validate_python(rows)
         )
 

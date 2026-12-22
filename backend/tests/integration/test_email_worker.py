@@ -5,10 +5,12 @@ from uuid import uuid4
 
 import anyio
 import pytest
+import time_machine
 
-from app.application.email_worker import MAX_ATTEMPTS, EmailOutboxWorker
+from app.application.email_worker import MAX_AGE, EmailOutboxWorker
 from app.domain.errors import EmailDeliveryError
 from app.domain.models import EmailKind, EmailMessage, Order, OutboxEmail
+from tests.adversarial.support import next_email_at
 from tests.factories import PaymentEventFactory, PlaceOrderFactory
 
 if TYPE_CHECKING:
@@ -82,18 +84,20 @@ async def test_gives_up_on_permanent_failures_and_missing_recipients(world: Worl
     assert await _pending(world, after=timedelta(days=30)) == 0
 
 
-async def test_attempts_are_capped(world: World) -> None:
+async def test_gives_up_by_age_after_trying_at_least_hourly(world: World) -> None:
     await _paid_order(world)
-    far_past = datetime.now(UTC) - timedelta(days=1)
-    for _ in range(MAX_ATTEMPTS):
-        mail = FakeMail(failures=[EmailDeliveryError("ReadTimeout", retryable=True)] * 2)
-        assert await _worker(world, mail).process_due() == 2
-        for email in await world.outbox.due_emails(now=datetime.now(UTC) + timedelta(days=1), limit=10):
-            async with world.database.transaction() as connection:
-                _ = await connection.execute(
-                    "UPDATE email_outbox SET next_attempt_at = :at WHERE id = :id",
-                    {"at": far_past.isoformat(timespec="microseconds"), "id": str(email.id)},
-                )
+    worker = _worker(world, FakeMail(failures=[EmailDeliveryError("ReadTimeout", retryable=True)] * 1000))
+    start = await next_email_at(world)
+    assert start is not None
+    last = start
+    while (due := await next_email_at(world)) is not None:
+        # Um segundo de folga: a viagem no tempo arredonda os microssegundos.
+        now = due + timedelta(seconds=1)
+        assert now - last <= timedelta(hours=1, seconds=1)
+        with time_machine.travel(now, tick=False):
+            assert await worker.process_due() == 2
+        last = now
+    assert MAX_AGE <= last - start <= MAX_AGE + timedelta(hours=1, seconds=1)
     assert await _pending(world, after=timedelta(days=30)) == 0
 
 

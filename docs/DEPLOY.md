@@ -156,8 +156,9 @@ Não proteja `/api/*` inteiro: o checkout e o webhook do Asaas parariam.
    (nuvem cinza). Espere o status **Verified**.
 3. Crie também um registro TXT `_dmarc` com `v=DMARC1; p=none;`, que ajuda a não cair no spam.
 4. Em **API Keys**, crie uma chave com permissão **Sending access** só para esse domínio.
-5. No `.env`: `POKEMART_RESEND_API_KEY`, `POKEMART_EMAIL_FROM` (um endereço do domínio verificado) e
-   `POKEMART_COUPLE_EMAILS` (quem recebe o aviso de presente).
+5. No `.env`: `POKEMART_RESEND_API_KEY`, `POKEMART_EMAIL_FROM` (um endereço do domínio verificado, sozinho ou como
+   `Nome <endereço>`; a API não sobe com o domínio de exemplo do modelo) e `POKEMART_COUPLE_EMAILS` (quem recebe o aviso de
+   presente).
 
 ## 5. Asaas em modo de teste
 
@@ -188,7 +189,7 @@ acumulam. Depois de 15 falhas seguidas o Asaas interrompe a fila e manda um e-ma
 dias, porque avisos mais velhos que isso são apagados.
 
 **Split (opcional).** Para mandar parte de cada presente direto para outra conta Asaas, use o `walletId` dela, em
-percentual ou em valor fixo (`fixedValue`):
+percentual ou em valor fixo (`fixedValue`, o total por pedido: no parcelado, o Asaas o divide entre as parcelas):
 
 ```dotenv
 POKEMART_ASAAS_SPLIT='[{"walletId":"ID-DA-CARTEIRA","percentualValue":50}]'
@@ -348,7 +349,9 @@ sudo reboot
 | Pix pago, tela parada em pendente | Fila de webhooks no Asaas. Interrompida? Reative: os avisos guardados chegam e o pedido confirma |
 | Webhook com erro 401 | O token no Asaas é diferente de `POKEMART_ASAAS_WEBHOOK_TOKEN` |
 | Webhook com erro 403 | A Cloudflare barrou. Veja **Security > Events** e [libere os IPs do Asaas](https://docs.asaas.com/docs/bloqueio-do-firewall-na-cloudflare) |
-| E-mails não chegam | O domínio no Resend está **Verified**? Olhe também **Emails** no painel |
+| E-mails não chegam | O domínio no Resend está **Verified**? Olhe também **Emails** no painel. O plano gratuito tem cota por dia, e cada destinatário conta. O site tenta de novo por 3 dias, com intervalos de até 1 hora; depois desiste e registra `email_failed` em `docker compose logs backend` |
+| Cartão "em pausa", Pix normal | Muitos cartões recusados em pouco tempo, provavelmente alguém testando cartões roubados: procure `card_brake_tripped` em `docker compose logs backend`. Volta sozinho em até 10 minutos depois que as recusas param. Para mudar o limite, acrescente `POKEMART_RATE_LIMIT_CARD_DECLINES` ao `backend` em `docker-compose.prod.yml` |
+| Total do `/admin` diferente do Asaas | Vale o extrato do Asaas. Os totais do site são brutos: não descontam taxas nem estorno **parcial**. E um pedido contestado no cartão fica como estornado mesmo que vocês ganhem a contestação (o log mostra `paid_event_after_refund`) |
 | `/admin` pede login e depois dá erro de acesso | `POKEMART_CF_ACCESS_AUD`, `POKEMART_CF_ACCESS_TEAM_DOMAIN` ou `POKEMART_ADMIN_EMAILS` |
 | `backup` como *unhealthy* | `docker compose logs --tail 50 backup` |
 

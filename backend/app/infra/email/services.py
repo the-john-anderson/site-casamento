@@ -17,7 +17,16 @@ logger = logging.getLogger(__name__)
 _RESEND_URL: Final = "https://api.resend.com/emails"
 _USER_AGENT: Final = "pokemart-casamento/1.0"
 _TIMEOUT: Final = httpx.Timeout(15.0, connect=5.0)
-_RETRYABLE: Final = frozenset({HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS})
+# 401 e 403 são defeito da conta (chave trocada, domínio por verificar), não da mensagem: ela sai depois do conserto.
+_RETRYABLE: Final = frozenset(
+    {
+        HTTPStatus.UNAUTHORIZED,
+        HTTPStatus.FORBIDDEN,
+        HTTPStatus.REQUEST_TIMEOUT,
+        HTTPStatus.CONFLICT,
+        HTTPStatus.TOO_MANY_REQUESTS,
+    }
+)
 
 
 class MockEmailService:
@@ -42,7 +51,8 @@ class ResendEmailService:
         headers = {
             "Authorization": f"Bearer {self._api_key.get_secret_value()}",
             "Content-Type": "application/json",
-            # O Resend descarta repetições com a mesma chave, então reenviar após uma queda é seguro.
+            # O Resend descarta repetições com a mesma chave por cerca de 24 h. Um reenvio mais tardio, se a resposta
+            # do primeiro se perdeu, pode duplicar o e-mail: melhor que nunca chegar.
             "Idempotency-Key": str(message.id),
             "User-Agent": _USER_AGENT,
         }

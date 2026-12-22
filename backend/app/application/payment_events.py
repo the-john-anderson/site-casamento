@@ -69,6 +69,9 @@ class PaymentEventService:
 
 def _decide(order: Order, event: PaymentEvent) -> OrderStatus | None:
     status = next_status(order.status, event.kind)
+    if order.status is OrderStatus.REFUNDED and event.kind is PaymentEventKind.PAID:
+        # Contestação ganha, por exemplo: o dinheiro ficou, mas `refunded` é final. Quem decide é o extrato do Asaas.
+        logger.warning("paid_event_after_refund", extra={"order_id": str(order.id), "event_id": event.event_id})
     if status is not OrderStatus.PAID:
         return status
     if event.value is None or not matches_expected_value(

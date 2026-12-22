@@ -22,6 +22,7 @@ from app.domain.errors import (
     PaymentAmbiguousError,
     PaymentDeclinedError,
     PaymentUnavailableError,
+    RateLimitedError,
 )
 from app.domain.models import (
     Catalog,
@@ -31,6 +32,7 @@ from app.domain.models import (
     Order,
     OrderId,
     OrderStatus,
+    PaymentMethod,
     PlaceOrder,
 )
 from app.domain.moderation import clean_message, clean_nickname
@@ -39,12 +41,19 @@ from app.domain.pricing import check_installments, check_total, price_lines, sum
 if TYPE_CHECKING:
     from decimal import Decimal
 
-    from app.domain.ports import OrderRepository, PaymentGateway
+    from app.domain.ports import AttemptWindow, OrderRepository, PaymentGateway
 
 logger = logging.getLogger(__name__)
 
 _FINGERPRINT_VERSION: Final = b"v1:"
 _SWEEP_BATCH: Final = 50
+# Um contador só para o site inteiro: quem testa cartões roubados troca de endereço a cada tentativa.
+_ALL_CARDS: Final = "cards"
+_CARDS_PAUSED: Final = (
+    "Muitos cartões foram recusados agora há pouco, então o cartão está em pausa por alguns minutos. "
+    "Nada foi cobrado, e o Pix continua funcionando."
+)
+_PIX_DECLINED: Final = "O banco não aceitou este pedido. Confira nome, CPF e e-mail e feche a Mochila de novo."
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,12 +79,14 @@ class CheckoutService:
         orders: OrderRepository,
         gateway: PaymentGateway,
         fingerprint_key: SecretStr,
+        card_declines: AttemptWindow,
     ) -> None:
         self._catalog: Catalog = catalog
         self._limits: OrderLimits = limits
         self._orders: OrderRepository = orders
         self._gateway: PaymentGateway = gateway
         self._fingerprint_key: bytes = fingerprint_key.get_secret_value().encode()
+        self._card_declines: AttemptWindow = card_declines
         self._locks: KeyedLock[UUID] = KeyedLock()
 
     async def place_order(self, command: PlaceOrder, *, idempotency_key: UUID, client_ip: str) -> PlacedOrder:
@@ -136,9 +147,15 @@ class CheckoutService:
         )
 
     async def _charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> None:
+        is_card = order.method is PaymentMethod.CREDIT_CARD
+        if is_card and (wait := self._card_declines.retry_after(_ALL_CARDS)) is not None:
+            await self._orders.set_charge_state(order.id, ChargeState.NOT_CHARGED)
+            raise RateLimitedError(_CARDS_PAUSED, retry_after=wait)
         try:
             charge = await self._gateway.create_charge(order, command, client_ip=client_ip)
         except PaymentDeclinedError:
+            if is_card:
+                self._count_card_decline()
             await self._orders.mark_declined(order.id)
             raise
         except PaymentAmbiguousError:
@@ -151,10 +168,15 @@ class CheckoutService:
         else:
             await self._orders.save_charge(order.id, charge)
 
+    def _count_card_decline(self) -> None:
+        recorded = self._card_declines.hit(_ALL_CARDS) is None
+        if recorded and self._card_declines.retry_after(_ALL_CARDS) is not None:
+            logger.error("card_brake_tripped")
+
     async def _resume(self, order: Order, command: PlaceOrder, *, client_ip: str) -> None:
         """Mesma chave de novo: devolve o que existe e só cobra se a tentativa anterior comprovadamente não cobrou."""
         if order.status is OrderStatus.DECLINED:
-            raise PaymentDeclinedError
+            raise PaymentDeclinedError(_PIX_DECLINED if order.method is PaymentMethod.PIX else None)
         if order.status is not OrderStatus.PENDING:
             return
         if order.charge_state is ChargeState.NOT_CHARGED:
@@ -186,17 +208,17 @@ class CheckoutService:
         await self._orders.save_charge(order.id, charge)
         return True
 
-    async def expire_unconfirmed(self, *, created_before: datetime) -> tuple[OrderId, ...]:
+    async def expire_unconfirmed(self, *, attempted_before: datetime) -> tuple[OrderId, ...]:
         """Expira pedidos pendentes que o gateway não conhece. Um webhook válido que chegue depois ainda vence."""
         expired: list[OrderId] = []
-        for stale in await self._orders.unconfirmed_orders(created_before=created_before, limit=_SWEEP_BATCH):
+        for stale in await self._orders.unconfirmed_orders(attempted_before=attempted_before, limit=_SWEEP_BATCH):
             # A mesma trava do pedido: aqui nenhuma cobrança dele está em andamento.
             async with self._locks.hold(stale.idempotency_key):
-                if await self._expire_if_unknown(await self._reload(stale.id)):
+                if await self._expire_if_unknown(await self._reload(stale.id), attempted_before=attempted_before):
                     expired.append(stale.id)
         return tuple(expired)
 
-    async def _expire_if_unknown(self, order: Order) -> bool:
+    async def _expire_if_unknown(self, order: Order, *, attempted_before: datetime) -> bool:
         if order.charge_state in {ChargeState.AMBIGUOUS, ChargeState.IN_FLIGHT}:
             try:
                 if await self._reconcile(order):
@@ -204,7 +226,8 @@ class CheckoutService:
             except PaymentUnavailableError:
                 logger.warning("reconciliation_postponed", extra={"order_id": str(order.id)})
                 return False
-        return await self._orders.expire_unconfirmed(order.id)
+        # A gravação confere o prazo de novo: a lista foi lida antes da trava e pode ter havido outra tentativa.
+        return await self._orders.expire_unconfirmed(order.id, attempted_before=attempted_before)
 
     async def _reload(self, order_id: OrderId) -> Order:
         order = await self._orders.get(order_id)

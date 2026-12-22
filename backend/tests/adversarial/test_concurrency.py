@@ -185,7 +185,7 @@ async def test_a_slow_reader_never_hides_what_was_just_saved(world: World) -> No
 
     async with world.database.read() as connection:
         await cast("_WithFunctions", cast("object", connection)).create_function("slow", 0, slow)
-        reading = asyncio.create_task(fetch_all(connection, "SELECT slow() AS n FROM schema_migrations", {}))
+        reading = asyncio.create_task(fetch_all(connection, "SELECT slow() AS n FROM schema_migrations LIMIT 1", {}))
         assert await asyncio.to_thread(running.wait, 5)
         async with world.database.transaction() as writer:
             _ = await writer.execute("INSERT INTO webhook_events (event_id, type, received_at) VALUES ('a', 'b', 'c')")

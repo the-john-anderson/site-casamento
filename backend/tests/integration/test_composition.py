@@ -125,7 +125,7 @@ def _production(tmp_path: Path) -> Settings:
         asaas_base_url="https://api.asaas.com",
         email_provider="resend",
         resend_api_key=SecretStr(SECRET),
-        email_from="Lojinha <lojinha@example.com>",
+        email_from="Lojinha <lojinha@loja.test>",
         admin_auth_mode="cloudflare",
         cf_access_team_domain="https://noivos.cloudflareaccess.com",
         cf_access_aud=SECRET,

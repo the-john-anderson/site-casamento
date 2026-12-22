@@ -9,7 +9,7 @@ import httpx
 import pytest
 import time_machine
 
-from app.application.email_worker import MAX_ATTEMPTS, EmailOutboxWorker
+from app.application.email_worker import EmailOutboxWorker
 from app.domain.errors import (
     EmailDeliveryError,
     PaymentAmbiguousError,
@@ -26,7 +26,15 @@ from app.domain.models import (
     OutboxEmail,
     PaymentEventKind,
 )
-from tests.adversarial.support import ScriptedGateway, as_object, assert_problem, order_id_of, place, submit
+from tests.adversarial.support import (
+    ScriptedGateway,
+    as_object,
+    assert_problem,
+    next_email_at,
+    order_id_of,
+    place,
+    submit,
+)
 from tests.conftest import World, build_world
 from tests.factories import DECLINED_CARD, PaymentEventFactory, card_payment
 
@@ -192,15 +200,19 @@ async def test_one_broken_email_does_not_hold_the_other(shop: World) -> None:
 
 async def test_the_provider_recovers_after_hours_and_each_email_leaves_once(shop: World) -> None:
     _ = await _confirm(shop, await place(shop))
-    failures = MAX_ATTEMPTS - 1
-    timeout = EmailDeliveryError("ReadTimeout", retryable=True)
-    mail = FlakyMail({kind: [timeout] * failures for kind in EmailKind})
+    refused = EmailDeliveryError("http_429", retryable=True)
+    mail = FlakyMail({kind: [refused] * 1000 for kind in EmailKind})
     worker = _worker(shop, mail)
     start = datetime.now(UTC)
-    for attempt in range(failures + 1):
-        assert mail.sent == []
-        with time_machine.travel(start + timedelta(hours=2 * attempt), tick=False):
+    # Segue os horários que o próprio worker marcou, como a cota diária do Resend esgotada por dois dias.
+    while (due := await next_email_at(shop)) is not None and due < start + timedelta(hours=48):
+        with time_machine.travel(due + timedelta(seconds=1), tick=False):
             assert await worker.process_due() == 2
+    assert mail.sent == []
+    assert due is not None
+    mail.script.clear()
+    with time_machine.travel(due + timedelta(seconds=1), tick=False):
+        assert await worker.process_due() == 2
     assert sorted(message.kind for message in mail.sent) == sorted(EmailKind)
     with time_machine.travel(start + LATER, tick=False):
         assert await worker.process_due() == 0
@@ -227,7 +239,7 @@ async def test_a_crash_after_sending_repeats_the_same_message_id(shop: World, mo
 async def test_email_trouble_never_undoes_a_payment(shop: World) -> None:
     order = await place(shop)
     _ = await _confirm(shop, order)
-    refused = EmailDeliveryError("http_401", retryable=False)
+    refused = EmailDeliveryError("http_422", retryable=False)
     _ = await _worker(shop, FlakyMail({kind: [refused] for kind in EmailKind})).process_due()
     assert await shop.orders.get_status(order.id) is OrderStatus.PAID
 

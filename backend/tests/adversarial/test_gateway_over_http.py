@@ -7,9 +7,10 @@ from uuid import uuid4
 
 import httpx
 import pytest
+import time_machine
 from pydantic import SecretStr
 
-from app.application.email_worker import MAX_ATTEMPTS, EmailOutboxWorker
+from app.application.email_worker import MAX_AGE, EmailOutboxWorker
 from app.infra.email.composer import ThemedEmailComposer
 from app.infra.email.services import ResendEmailService
 from tests.access_tokens import access_token
@@ -192,13 +193,17 @@ async def test_resend_retries_repeat_the_same_message(world: World) -> None:
     assert len(api.requests) == 5
 
 
-async def test_resend_gives_up_after_the_last_attempt(world: World) -> None:
+@pytest.mark.parametrize("status", [401, 403, 429, 503])
+async def test_resend_gives_up_only_by_age(world: World, status: int) -> None:
     order = await place(world)
     _ = await world.payment_events.handle(PaymentEventFactory.build(order_id=order.id))
-    api = FakeHttp({"POST /emails": [reply(503)]})
+    api = FakeHttp({"POST /emails": [reply(status)]})
     worker = _worker(world, api)
-    for _ in range(MAX_ATTEMPTS + 3):
-        await _make_due(world)
-        _ = await worker.process_due()
-    assert len(api.requests) == 2 * MAX_ATTEMPTS
+    start = datetime.now(UTC)
+    margin = timedelta(hours=1)
+    for age in (margin, MAX_AGE - margin, MAX_AGE + margin):
+        assert await _pending(world.outbox) == 2
+        with time_machine.travel(start + age, tick=False):
+            assert await worker.process_due() == 2
     assert await _pending(world.outbox) == 0
+    assert len(api.requests) == 6

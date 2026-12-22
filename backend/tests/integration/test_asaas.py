@@ -1,8 +1,9 @@
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, override
 
 import httpx
 import pytest
@@ -23,6 +24,8 @@ from tests.factories import VALID_CARD, VALID_CPF, CardPaymentFactory, OrderFact
 from tests.fake_http import FakeHttp, Reply, body_of, errors, number_text, reply
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
     from app.domain.models import PaymentCapabilities
 
 pytestmark = pytest.mark.anyio
@@ -175,6 +178,22 @@ async def test_split_is_sent_as_exact_numbers(capabilities: PaymentCapabilities)
     assert number_text(request, "fixedValue") == "0.1"
 
 
+async def test_fixed_split_is_the_total_of_all_installments(capabilities: PaymentCapabilities) -> None:
+    """O Asaas repassaria um `fixedValue` a cada parcela: R$ 50 em 12x virariam R$ 600."""
+    split = (
+        SplitRule(wallet_id="carteira-a", percentual_value=Decimal("12.5")),
+        SplitRule(wallet_id="carteira-b", fixed_value=Decimal(50)),
+    )
+    for installments, name in ((12, "totalFixedValue"), (1, "fixedValue")):
+        checkout = _checkout(capabilities, installments=installments, split=split)
+        _ = await checkout.charge()
+        (request,) = checkout.api.sent(PAYMENTS)
+        assert body_of(request)["split"] == [
+            {"walletId": "carteira-a", "percentualValue": 12.5},
+            {"walletId": "carteira-b", name: 50},
+        ]
+
+
 @pytest.mark.parametrize(
     "code", ["invalid_creditCard", "invalid_creditCardNumber", "invalid_ccv", "invalid_holderInfo", "not_authorized"]
 )
@@ -287,6 +306,49 @@ async def test_reconciliation_failure_is_not_an_empty_answer(capabilities: Payme
     with pytest.raises(PaymentUnavailableError) as caught:
         _ = await checkout.gateway.find_charge(checkout.order)
     assert caught.value.charge_possible
+
+
+class Drip(httpx.AsyncByteStream):
+    """Resposta que nunca acaba, com um byte por vez: cada pedaço reinicia o limite de leitura do httpx."""
+
+    @override
+    async def __aiter__(self) -> AsyncGenerator[bytes]:
+        while True:
+            yield b" "
+            await asyncio.sleep(0.01)
+
+
+def _dripping(capabilities: PaymentCapabilities, slow_route: str) -> AsaasPaymentGateway:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if f"{request.method} {request.url.path}" == slow_route:
+            return httpx.Response(200, stream=Drip())
+        return reply(200, {"id": "cus_1"})
+
+    return AsaasPaymentGateway(
+        client=httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+        base_url="https://api-sandbox.asaas.com",
+        api_key=SecretStr(API_KEY),
+        capabilities=capabilities,
+    )
+
+
+async def test_a_dripping_answer_has_a_total_deadline(
+    capabilities: PaymentCapabilities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.infra.payments.asaas._DEFAULT_SECONDS", 0.1)
+    monkeypatch.setattr("app.infra.payments.asaas._CARD_SECONDS", 0.1)
+    order = OrderFactory.build(method=PaymentMethod.CREDIT_CARD)
+    command = PlaceOrderFactory.build(payment=CardPaymentFactory.build())
+    async with asyncio.timeout(5):
+        with pytest.raises(PaymentUnavailableError) as customer:
+            _ = await _dripping(capabilities, CUSTOMERS).create_charge(order, command, client_ip=IP)
+        # A cobrança pode existir, então nunca é tratada como "não enviada".
+        with pytest.raises(PaymentAmbiguousError):
+            _ = await _dripping(capabilities, PAYMENTS).create_charge(order, command, client_ip=IP)
+        with pytest.raises(PaymentUnavailableError) as search:
+            _ = await _dripping(capabilities, SEARCH).find_charge(order)
+    assert not customer.value.charge_possible
+    assert search.value.charge_possible
 
 
 def _webhook(event: str, value: str = "370.10", reference: str = '"nada"') -> bytes:

@@ -126,7 +126,12 @@ def world(database: Database, catalog: Catalog, capabilities: PaymentCapabilitie
 
 
 def build_world(
-    database: Database, catalog: Catalog, gateway: MockPaymentGateway, *, docs_enabled: bool = False
+    database: Database,
+    catalog: Catalog,
+    gateway: MockPaymentGateway,
+    *,
+    docs_enabled: bool = False,
+    card_declines: SlidingWindowLimiter | None = None,
 ) -> World:
     """Montar o OpenAPI custa dez vezes mais que o resto, então só o monta quem o testa."""
     config = Settings()
@@ -144,6 +149,7 @@ def build_world(
         orders=orders,
         gateway=gateway,
         fingerprint_key=SecretStr("chave-de-teste"),
+        card_declines=card_declines or SlidingWindowLimiter(limit=1_000, window_seconds=60),
     )
     payment_events = PaymentEventService(orders=orders, notifier=signals, email_worker=signals)
     pix_recovery = PixRecovery(checkout)

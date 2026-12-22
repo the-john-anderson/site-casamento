@@ -13,11 +13,14 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-MAX_ATTEMPTS: Final = 8
+# Desiste pela idade, não pela contagem: dá tempo de a cota diária do Resend voltar ou de alguém trocar a chave.
+MAX_AGE: Final = timedelta(days=3)
 _BATCH_SIZE: Final = 20
 _POLL_SECONDS: Final = 30.0
 _BASE_DELAY: Final = timedelta(seconds=30)
 _MAX_DELAY: Final = timedelta(hours=1)
+# Já passa de _MAX_DELAY; sem este teto, dezenas de tentativas estourariam o timedelta.
+_MAX_DOUBLINGS: Final = 7
 
 
 class EmailOutboxWorker:
@@ -73,12 +76,12 @@ class EmailOutboxWorker:
             await self._outbox.mark_sent(email.id, at=datetime.now(UTC))
 
     async def _handle_failure(self, email: OutboxEmail, exc: EmailDeliveryError, context: dict[str, str]) -> None:
-        attempts = email.attempts + 1
-        details = {**context, "reason": exc.reason, "attempts": attempts}
-        if not exc.retryable or attempts >= MAX_ATTEMPTS:
+        now = datetime.now(UTC)
+        details = {**context, "reason": exc.reason, "attempts": email.attempts + 1}
+        if not exc.retryable or now - email.created_at >= MAX_AGE:
             logger.error("email_failed", extra=details)
             await self._outbox.mark_failed(email.id)
             return
-        delay = min(_BASE_DELAY * (1 << email.attempts), _MAX_DELAY)
+        delay = min(_BASE_DELAY * (1 << min(email.attempts, _MAX_DOUBLINGS)), _MAX_DELAY)
         logger.warning("email_retry_scheduled", extra=details)
-        await self._outbox.schedule_retry(email.id, next_attempt_at=datetime.now(UTC) + delay)
+        await self._outbox.schedule_retry(email.id, next_attempt_at=now + delay)

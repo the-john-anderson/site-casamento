@@ -7,8 +7,8 @@ import pytest
 import time_machine
 
 from app.application.order_sweeper import UNCONFIRMED_TTL, OrderSweeper
-from app.domain.errors import PaymentUnavailableError
-from app.domain.models import Charge, ChargeState, Order, OrderStatus
+from app.domain.errors import PaymentAmbiguousError, PaymentUnavailableError
+from app.domain.models import Charge, ChargeState, Order, OrderStatus, PlaceOrder
 from app.infra.payments.mock import MockPaymentGateway
 from tests.factories import PaymentEventFactory, PlaceOrderFactory
 
@@ -66,6 +66,32 @@ async def test_registered_orders_are_left_to_the_gateway(world: World) -> None:
     order = await _unconfirmed(world, ChargeState.CREATED)
     assert await _sweep_later(world) == 0
     assert await world.orders.get_status(order.id) is OrderStatus.PENDING
+
+
+async def test_the_deadline_counts_from_the_last_charge_attempt(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Uma nova tentativa aos 58 minutos ainda pode ser cobrada: expirar logo depois convidaria a pagar duas vezes."""
+    failures = [PaymentUnavailableError(), PaymentAmbiguousError()]
+
+    async def fail(self: MockPaymentGateway, order: Order, command: PlaceOrder, *, client_ip: str) -> Charge:
+        del self, order, command, client_ip
+        raise failures.pop(0)
+
+    monkeypatch.setattr(MockPaymentGateway, "create_charge", fail)
+    command, key = PlaceOrderFactory.build(), uuid4()
+    start = datetime.now(UTC)
+    retried = start + timedelta(minutes=58)
+    with pytest.raises(PaymentUnavailableError):
+        _ = await world.checkout.place_order(command, idempotency_key=key, client_ip="::1")
+    with time_machine.travel(retried, tick=False):
+        order = (await world.checkout.place_order(command, idempotency_key=key, client_ip="::1")).order
+    assert order.charge_state is ChargeState.AMBIGUOUS
+    with time_machine.travel(start + LATE, tick=False):
+        assert await _sweeper(world).sweep() == 0
+    # A lista de candidatos é lida antes da trava do pedido, então a gravação confere o prazo de novo.
+    assert not await world.orders.expire_unconfirmed(order.id, attempted_before=retried)
+    assert await world.orders.get_status(order.id) is OrderStatus.PENDING
+    with time_machine.travel(retried + LATE, tick=False):
+        assert await _sweeper(world).sweep() == 1
 
 
 async def test_an_offline_gateway_postpones_the_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

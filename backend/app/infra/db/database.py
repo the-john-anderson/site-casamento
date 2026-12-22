@@ -98,7 +98,8 @@ async def _connect(path: Path) -> aiosqlite.Connection:
     # isolation_level=None: nós controlamos BEGIN/COMMIT, sem transações implícitas do módulo.
     connection = await aiosqlite.connect(path, isolation_level=None)
     connection.row_factory = sqlite3.Row
-    for pragma in ("foreign_keys = ON", f"busy_timeout = {_BUSY_TIMEOUT_MS}", "synchronous = NORMAL"):
+    # FULL: em WAL, o NORMAL pode perder em uma queda de luz um commit já confirmado ao Asaas.
+    for pragma in ("foreign_keys = ON", f"busy_timeout = {_BUSY_TIMEOUT_MS}", "synchronous = FULL"):
         await _pragma(connection, pragma)
     return connection
 

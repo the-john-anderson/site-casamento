@@ -28,10 +28,19 @@ class SlidingWindowLimiter:
         while hits and hits[0] <= now - self._window:
             _ = hits.popleft()
         if len(hits) >= self._limit:
-            return max(1, math.ceil(hits[0] + self._window - now))
+            return self._wait(hits[0], now)
         hits.append(now)
         self._forget_idle(now)
         return None
+
+    def retry_after(self, key: str) -> int | None:
+        """Os segundos de espera, sem registrar tentativa."""
+        now = self._clock()
+        recent = [at for at in self._hits.get(key, ()) if at > now - self._window]
+        return self._wait(recent[0], now) if len(recent) >= self._limit else None
+
+    def _wait(self, oldest: float, now: float) -> int:
+        return max(1, math.ceil(oldest + self._window - now))
 
     def _forget_idle(self, now: float) -> None:
         while self._hits:

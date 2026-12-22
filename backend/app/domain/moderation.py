@@ -71,10 +71,10 @@ _BRACKETED_DOT: Final = re.compile(r"\s*[\[({]\s*(?:\.|ponto|dot)\s*[\])}]\s*", 
 _TLDS: Final = (
     r"c[o0]m|net|org|br|io|app|dev|xyz|online|shop|store|info|click|biz|club|site|gg|ly|tv|cc|ru|cn|tk|ml|ga|cf|"
     r"uk|us|pt|fr|gov|edu|vip|bet|link|page|web|blog|cloud|tech|bio|wiki|zip|mov|live|email|digital|wtf|"
-    r"ee|ink"
+    r"ee|ink|icu|lat|loan|sbs|cfd|cyou|monster|buzz"
 )
 # Estes também começam frase ("te amo.me liga"), então só contam no fim do trecho ou antes de um caminho.
-_WORD_TLDS: Final = r"me|eu|es|ai|pro|top|fun|art|co|to|be|so|la|vc|space|world|life"
+_WORD_TLDS: Final = r"me|eu|es|ai|pro|top|fun|art|co|to|be|so|la|vc|space|world|life|win|de|it|in|social|help|lol|xxx"
 _LABEL_END: Final = r"(?<=[^\W_])"
 _END: Final = r"(?=\s*(?:$|[/:?#,;!)\]}\"']|\.(?:\s|$|br\b)))"
 
@@ -83,7 +83,7 @@ _ALWAYS_LINK: Final = re.compile(
     h\s*[tx]\s*[tx]\s*p\s*s?\s*(?::|/\s*/)
     | \bhttps?\b
     | \b(?:ftp|file|javascript|vbscript|mailto)\s*:\s*[/\w(]
-    | \bdata:\s*\w+/\w+
+    | \bdata:\s*(?:text|image|application|audio|video|font|multipart)/[a-z]
     | \bw\s*w\s*w\b
     | \bxn--
     | \b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){{3}}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b
@@ -125,6 +125,17 @@ _WORDS_BEFORE_PONTO: Final = frozenset(
         "seu",
         "meu",
         "único",
+        "aquele",
+        "naquele",
+        "daquele",
+        "àquele",
+        "tal",
+        "exato",
+        "alto",
+        "algum",
+        "qualquer",
+        "nenhum",
+        "determinado",
     ]
 )
 

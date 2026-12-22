@@ -93,10 +93,12 @@ class OrderRepository(Protocol):
 
     async def mark_declined(self, order_id: OrderId) -> None: ...
 
-    async def unconfirmed_orders(self, *, created_before: datetime, limit: int) -> tuple[UnconfirmedOrder, ...]: ...
+    async def unconfirmed_orders(self, *, attempted_before: datetime, limit: int) -> tuple[UnconfirmedOrder, ...]:
+        """Pendentes sem cobrança registrada cuja última tentativa de cobrança é anterior ao prazo."""
+        ...
 
-    async def expire_unconfirmed(self, order_id: OrderId) -> bool:
-        """Expira só se o pedido segue pendente e sem cobrança registrada; `False` se algo mudou antes."""
+    async def expire_unconfirmed(self, order_id: OrderId, *, attempted_before: datetime) -> bool:
+        """Expira só se o pedido segue pendente, sem cobrança registrada nem tentativa nova; `False` se algo mudou."""
         ...
 
     def payment_event_transaction(self) -> AbstractAsyncContextManager[PaymentEventTransaction]: ...
@@ -136,6 +138,18 @@ class OrderNotifier(Protocol):
 
 class Wakeable(Protocol):
     def wake(self) -> None: ...
+
+
+class AttemptWindow(Protocol):
+    """Conta tentativas em uma janela deslizante. As duas devolvem os segundos de espera, ou `None` se há vaga."""
+
+    def hit(self, key: str) -> int | None:
+        """Registra a tentativa, se couber."""
+        ...
+
+    def retry_after(self, key: str) -> int | None:
+        """Só consulta."""
+        ...
 
 
 class EmailComposer(Protocol):

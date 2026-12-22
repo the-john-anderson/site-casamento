@@ -89,6 +89,11 @@ Mesma chave + corpo diferente: 409.
 O pedido só vira `paid` pelo **webhook**, inclusive no cartão. Cartão recusado de imediato: `402`.
 Tempo esgotado ao falar com o gateway é ambíguo: o pedido segue `pending` e **nunca** é cobrado de novo.
 
+`429 rate-limited` tem duas origens. O limite por IP responde antes de ler o pedido. O freio de cartões recusados vale para
+o site inteiro: depois de muitas recusas em pouco tempo, novas cobranças no cartão são recusadas sem falar com o gateway,
+o `detail` sugere o Pix e a mesma chave pode ser cobrada depois. Pix e repetições de pedidos já cobrados ou recusados não
+passam por ele. Nos dois casos este envio não cobrou nada.
+
 ## `GET /api/orders/{id}`
 
 `OrderView` (cookie). Usado no fallback de polling (a cada 3 s) e ao recarregar a tela.
@@ -134,12 +139,17 @@ desconhecidos ou sem pedido correspondente (senão a fila do Asaas pausa).
 Correlação por `payment.externalReference` (id do pedido) e, se faltar, por `payment.id` ou `payment.installment`.
 Valor divergente do esperado não confirma: registra alerta. No parcelado, cada parcela gera evento próprio.
 
+`refunded` é final mesmo quando o casal ganha a contestação do cartão: o `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED` que o
+Asaas manda em seguida não muda o pedido, só registra um aviso no log. Estorno parcial (`PAYMENT_PARTIALLY_REFUNDED`) não
+tem efeito. Nos dois casos vale o extrato do Asaas.
+
 ## Admin (`/api/admin/*`)
 
 Exige `Cf-Access-Jwt-Assertion` válido (RS256, `iss`, `aud`, `exp`). Sem token ou inválido: 401.
 
 - `GET /api/admin/summary` → `{ "paid_total", "gifts_total", "immortal_total", "paid_orders", "pending_orders",
-  "refunded_orders", "items": [{ "item_id", "name", "total", "contributions" }] }`
+  "refunded_orders", "items": [{ "item_id", "name", "total", "contributions" }] }`. Os totais somam o valor bruto dos
+  pedidos `paid`: não descontam taxas nem estornos parciais
 - `GET /api/admin/orders?before=&limit=` → `{ "orders": [{ "id", "status", "nickname", "payer_name", "payer_email",
   "message", "immortal_tier", "total", "method", "installments", "lines": [{ "item_id", "name", "amount",
   "percent": "10.00" }], "created_at", "paid_at" }], "next_before" }`

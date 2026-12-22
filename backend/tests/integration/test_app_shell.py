@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from app.application.keyed_lock import KeyedLock
 from app.domain.errors import StorageError
 from app.infra.db.database import Database
+from app.infra.db.rows import fetch_all
 from tests.conftest import build_world
 
 if TYPE_CHECKING:
@@ -88,6 +89,12 @@ async def test_database_reopens_and_rolls_back(tmp_path: Path) -> None:
         async with database.read() as connection, connection.execute("SELECT * FROM webhook_events") as cursor:
             assert await cursor.fetchone() is None
         await database.close()
+
+
+async def test_every_commit_reaches_the_disk(database: Database) -> None:
+    """Em WAL, só o `synchronous = FULL` (2) garante o pagamento já confirmado ao Asaas depois de uma queda de luz."""
+    async with database.transaction() as connection:
+        assert await fetch_all(connection, "PRAGMA synchronous", {}) == [{"synchronous": 2}]
 
 
 async def test_keyed_lock_serialises_only_the_same_key() -> None:

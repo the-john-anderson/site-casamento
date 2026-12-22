@@ -4,6 +4,7 @@ A regra que manda aqui: só é seguro cobrar de novo quando se sabe que nada foi
 cobrança, 4xx e recusa são seguras; tempo esgotado, resposta ilegível e 5xx na criação da cobrança são ambíguos.
 """
 
+import asyncio
 import logging
 import re
 from datetime import UTC, datetime
@@ -36,13 +37,18 @@ type JsonBody = dict[str, object]
 
 _USER_AGENT: Final = "pokemart-casamento/1.0"
 _DESCRIPTION: Final = "Presente de casamento - John & Laila"
-_DEFAULT_TIMEOUT: Final = httpx.Timeout(15.0, connect=5.0)
+# Prazos da chamada inteira: os limites do httpx recomeçam a cada pedaço recebido. A soma dos dois (cliente e
+# cobrança) precisa ficar abaixo do proxy_read_timeout do nginx.
+_DEFAULT_SECONDS: Final = 15.0
 # A documentação pede pelo menos 60 s: a autorização do cartão é síncrona.
-_CARD_TIMEOUT: Final = httpx.Timeout(70.0, connect=5.0)
+_CARD_SECONDS: Final = 70.0
+_CONNECT_SECONDS: Final = 5.0
 _BAD_PAYER: Final = "O banco não aceitou os dados do pagador. Confira nome, CPF e e-mail."
 
 # Nestas falhas a requisição nem chegou a sair.
 _NOT_SENT: Final = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+# O TimeoutError é o prazo da chamada inteira: o pedido pode ter chegado, então ele nunca conta como não enviado.
+_NO_ANSWER: Final = (httpx.RequestError, TimeoutError)
 _PAYER_ERROR: Final = re.compile(r"cpf_?cnpj|email|name", re.IGNORECASE)
 _CARD_ERROR: Final = re.compile(
     r"card|ccv|holder|cpf_?cnpj|postal_?code|phone|address_?number|email|not_?authori[sz]ed|refused|denied",
@@ -100,8 +106,8 @@ class AsaasPaymentGateway:
             "notificationDisabled": True,
         }
         try:
-            response = await self._post("/v3/customers", body, _DEFAULT_TIMEOUT)
-        except httpx.RequestError as exc:
+            response = await self._post("/v3/customers", body, _DEFAULT_SECONDS)
+        except _NO_ANSWER as exc:
             _log_failure("customers", type(exc).__name__)
             raise PaymentUnavailableError from exc
         customer = _parse(_customers, response) if response.is_success else None
@@ -117,16 +123,16 @@ class AsaasPaymentGateway:
         self, order: Order, command: PlaceOrder, customer_id: str, client_ip: str
     ) -> AsaasPayment:
         body = self._payment_body(order, customer_id)
-        timeout = _DEFAULT_TIMEOUT
+        seconds = _DEFAULT_SECONDS
         if isinstance(command.payment, CardPayment):
             body |= _card_body(command, command.payment, client_ip)
-            timeout = _CARD_TIMEOUT
+            seconds = _CARD_SECONDS
         try:
-            response = await self._post("/v3/payments", body, timeout)
+            response = await self._post("/v3/payments", body, seconds)
         except _NOT_SENT as exc:
             _log_failure("payments", type(exc).__name__)
             raise PaymentUnavailableError from exc
-        except httpx.RequestError as exc:
+        except _NO_ANSWER as exc:
             _log_failure("payments", type(exc).__name__)
             raise PaymentAmbiguousError from exc
         if not response.is_success:
@@ -151,7 +157,7 @@ class AsaasPaymentGateway:
         else:
             body["value"] = order.total
         if self._split:
-            body["split"] = [_split_body(rule) for rule in self._split]
+            body["split"] = [_split_body(rule, order.installments) for rule in self._split]
         return body
 
     async def _to_charge(self, order: Order, payment: AsaasPayment) -> Charge:
@@ -174,10 +180,11 @@ class AsaasPaymentGateway:
 
     async def _read(self, path: str, params: Mapping[str, str] | None) -> httpx.Response:
         try:
-            response = await self._client.get(
-                self._base_url + path, params=params, headers=self._headers(), timeout=_DEFAULT_TIMEOUT
-            )
-        except httpx.RequestError as exc:
+            async with asyncio.timeout(_DEFAULT_SECONDS):
+                response = await self._client.get(
+                    self._base_url + path, params=params, headers=self._headers(), timeout=_limits(_DEFAULT_SECONDS)
+                )
+        except _NO_ANSWER as exc:
             _log_failure("read", type(exc).__name__)
             raise PaymentUnavailableError(charge_possible=True) from exc
         if not response.is_success:
@@ -185,11 +192,12 @@ class AsaasPaymentGateway:
             raise PaymentUnavailableError(charge_possible=True)
         return response
 
-    async def _post(self, path: str, body: JsonBody, limits: httpx.Timeout) -> httpx.Response:
+    async def _post(self, path: str, body: JsonBody, seconds: float) -> httpx.Response:
         headers = self._headers() | {"Content-Type": "application/json"}
-        return await self._client.post(
-            self._base_url + path, content=encode_json(body), headers=headers, timeout=limits
-        )
+        async with asyncio.timeout(seconds):
+            return await self._client.post(
+                self._base_url + path, content=encode_json(body), headers=headers, timeout=_limits(seconds)
+            )
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -199,9 +207,17 @@ class AsaasPaymentGateway:
         }
 
 
-def _split_body(rule: SplitRule) -> JsonBody:
+def _limits(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(seconds, connect=_CONNECT_SECONDS)
+
+
+def _split_body(rule: SplitRule, installments: int) -> JsonBody:
     if rule.fixed_value is not None:
-        return {"walletId": rule.wallet_id, "fixedValue": rule.fixed_value}
+        # No parcelado o Asaas repassa o fixedValue em cada parcela; o totalFixedValue ele divide entre elas.
+        return {
+            "walletId": rule.wallet_id,
+            "totalFixedValue" if installments > 1 else "fixedValue": rule.fixed_value,
+        }
     return {"walletId": rule.wallet_id, "percentualValue": rule.percentual_value}
 
 

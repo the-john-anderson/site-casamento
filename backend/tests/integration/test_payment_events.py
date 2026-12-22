@@ -66,6 +66,20 @@ async def test_refund_is_final_and_leaves_the_mural(client: httpx.AsyncClient, w
     assert "Tia do Pavê" not in (await client.get("/api/mural")).text
 
 
+async def test_a_payment_after_the_refund_warns_the_couple(world: World, caplog: pytest.LogCaptureFixture) -> None:
+    """É o que o Asaas manda quando a contestação é ganha: o pedido não volta, mas o log aponta qual conferir."""
+    order = await _place(world)
+    refund = PaymentEventFactory.build(order_id=order.id, kind=PaymentEventKind.REFUNDED)
+    ignored = PaymentEventFactory.build(order_id=order.id, kind=PaymentEventKind.IGNORED)
+    for event in (refund, ignored):
+        _ = await world.payment_events.handle(event)
+    assert "paid_event_after_refund" not in caplog.text
+    assert await _pay(world, order) is None
+    (record,) = [record for record in caplog.records if record.message == "paid_event_after_refund"]
+    assert record.levelname == "WARNING"
+    assert vars(record)["order_id"] == str(order.id)
+
+
 async def test_wrong_value_does_not_confirm(world: World) -> None:
     order = await _place(world)
     for value in (Decimal("319.99"), Decimal("0.01"), None):

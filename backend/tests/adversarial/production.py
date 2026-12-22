@@ -49,7 +49,7 @@ def production_settings(tmp_path: Path, **changes: object) -> Settings:
         "asaas_webhook_token": SecretStr(WEBHOOK_TOKEN),
         "email_provider": "resend",
         "resend_api_key": SecretStr(RESEND_KEY),
-        "email_from": "Lojinha <lojinha@example.com>",
+        "email_from": "Lojinha <lojinha@loja.test>",
         "couple_emails": "john@example.com,laila@example.com",
         "admin_auth_mode": "cloudflare",
         "cf_access_team_domain": TEAM,

@@ -53,6 +53,19 @@ def test_window_slides() -> None:
     assert limiter.hit("a") == 19
 
 
+def test_looking_at_the_window_does_not_use_it() -> None:
+    clock = FakeClock()
+    limiter = SlidingWindowLimiter(limit=1, window_seconds=60, clock=clock)
+    assert [limiter.retry_after("a") for _ in range(3)] == [None] * 3
+    assert limiter.hit("a") is None
+    clock.now += 20
+    assert [limiter.retry_after("a") for _ in range(3)] == [40] * 3
+    clock.now += 40
+    assert limiter.retry_after("a") is None
+    assert limiter.hit("b") is None
+    assert limiter.hit("a") is None
+
+
 def test_limiter_memory_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.infra.security.rate_limit._MAX_TRACKED_KEYS", 3)
     clock = FakeClock()
