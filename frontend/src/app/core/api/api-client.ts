@@ -29,8 +29,8 @@ export interface PageQuery {
 }
 
 const READ_TIMEOUT_MS = 15_000;
-/** Maior que o tempo do backend com o gateway: desistir antes deixaria o resultado ambíguo. */
-const ORDER_TIMEOUT_MS = 60_000;
+/** Maior que os 95 s do nginx e os 85 s do backend: desistir antes deixaria o resultado ambíguo. */
+const ORDER_TIMEOUT_MS = 100_000;
 const healthDecoder = object({ status: oneOf(['ok']) });
 
 /** Um método por rota de docs/API_CONTRACT.md. Toda promessa rejeita só com `ApiError`. */
