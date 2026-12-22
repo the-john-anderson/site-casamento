@@ -1,0 +1,548 @@
+{
+  "categories": [
+    {
+      "id": "sala",
+      "name": "Sala & Entretenimento",
+      "tagline": "Onde a gente promete ver um filme e dorme no trailer."
+    },
+    {
+      "id": "cozinha",
+      "name": "Sobrevivência na Cozinha",
+      "tagline": "Itens de cura para quem só sabe fazer miojo."
+    },
+    {
+      "id": "quarto",
+      "name": "Quarto & Paz Conjugal",
+      "tagline": "Tratados de paz negociados por centímetro de colchão."
+    },
+    {
+      "id": "office",
+      "name": "Home Office & Nerdices",
+      "tagline": "Reunião que podia ser um e-mail, com equipamento lendário."
+    },
+    {
+      "id": "faxina",
+      "name": "Faxina & Sanidade Mental",
+      "tagline": "O chefão final aparece todo sábado de manhã."
+    },
+    {
+      "id": "lua-de-mel",
+      "name": "Lua de Mel & Missões Especiais",
+      "tagline": "Side quests que ninguém vai querer pular."
+    }
+  ],
+  "items": [
+    {
+      "id": "sofa-soneca",
+      "category_id": "sala",
+      "name": "Sofá da Soneca Lendária",
+      "description": "Bloqueia a passagem da sala. Só acorda com flauta ou cheiro de pizza.",
+      "price": "3200.00",
+      "sprite": "sofa-soneca.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você garantiu um botão do sofá. O de enfeite."
+        },
+        {
+          "min_percent": 15,
+          "text": "Uma almofada é sua. Pode visitar aos domingos."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meio sofá! Dá para deitar, se dobrar o joelho."
+        },
+        {
+          "min_percent": 75,
+          "text": "Só faltou o pé do sofá. A gente calça com um livro."
+        },
+        {
+          "min_percent": 100,
+          "text": "Sofá inteiro! Seu lugar cativo tem até marca de bumbum."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: agora o sofá tem um sofá menor só para as visitas do sofá.",
+      "upsell": false
+    },
+    {
+      "id": "tv-tela-gigante",
+      "category_id": "sala",
+      "name": "TV Grande Demais Para a Parede",
+      "description": "Laila mediu a parede. John mediu a vontade. Venceu a vontade.",
+      "price": "2800.00",
+      "sprite": "tv-tela-gigante.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você pagou o plástico que a gente nunca vai tirar da tela."
+        },
+        {
+          "min_percent": 15,
+          "text": "O controle remoto é seu. Já está perdido no sofá."
+        },
+        {
+          "min_percent": 40,
+          "text": "Metade da tela: você vê o filme, mas não a legenda."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase tudo! Só faltou o botão de desligar."
+        },
+        {
+          "min_percent": 100,
+          "text": "TV completa! Você escolhe o filme. Uma vez. Por ano."
+        }
+      ],
+      "overkill_caption": "Overkill! A TV ficou tão grande que o vizinho pediu para baixar a legenda.",
+      "upsell": false
+    },
+    {
+      "id": "panela-de-pressao",
+      "category_id": "cozinha",
+      "name": "Panela de Pressão Psicológica",
+      "description": "Apita, treme e ninguém tem coragem de abrir. Igual a grupo da família.",
+      "price": "420.00",
+      "sprite": "panela-de-pressao.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você comprou o medo de abrir a tampa."
+        },
+        {
+          "min_percent": 15,
+          "text": "A borrachinha é sua. Vai sumir em uma semana."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meia panela: cozinha o feijão só de um lado."
+        },
+        {
+          "min_percent": 75,
+          "text": "Falta só o pino. É a parte importante, mas tudo bem."
+        },
+        {
+          "min_percent": 100,
+          "text": "Panela completa! O primeiro feijão leva o seu nome."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: a panela agora faz pressão em você para repetir o prato.",
+      "upsell": false
+    },
+    {
+      "id": "air-fryer",
+      "category_id": "cozinha",
+      "name": "Air Fryer Nível 100",
+      "description": "Único monstrinho inicial que o casal escolheu sem brigar.",
+      "price": "650.00",
+      "sprite": "air-fryer.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você fritou uma batata. Uma. Obrigado pela batata."
+        },
+        {
+          "min_percent": 15,
+          "text": "Rende um pão de queijo por mês em sua homenagem."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meia cesta de nuggets! O jantar de terça está salvo."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase lá: só faltou a gente ler o manual."
+        },
+        {
+          "min_percent": 100,
+          "text": "Air fryer completa! Nosso fogão manda lembranças do exílio."
+        }
+      ],
+      "overkill_caption": "Overkill! Ela evoluiu e agora frita até as nossas desculpas.",
+      "upsell": false
+    },
+    {
+      "id": "kit-ifood",
+      "category_id": "cozinha",
+      "name": "Kit Emergência Queimei o Jantar",
+      "description": "Poção de cura entregue por motoboy em até 50 minutos.",
+      "price": "40.00",
+      "sprite": "kit-ifood.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Pagou o sachê de ketchup. Ele vai para a gaveta dos sachês."
+        },
+        {
+          "min_percent": 15,
+          "text": "Cobriu a taxa de entrega. Herói sem capa, com capacete."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meia pizza! A outra metade foi a que queimou."
+        },
+        {
+          "min_percent": 75,
+          "text": "Só faltou a borda recheada."
+        },
+        {
+          "min_percent": 100,
+          "text": "Jantar salvo! Ninguém precisa saber do incêndio."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: pediu sobremesa. O motoboy até tirou foto.",
+      "upsell": true
+    },
+    {
+      "id": "colchao-da-paz",
+      "category_id": "quarto",
+      "name": "Colchão da Paz Mundial",
+      "description": "Grande o bastante para uma briga inteira sem ninguém se encostar.",
+      "price": "3500.00",
+      "sprite": "colchao-da-paz.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você garantiu uma mola. Ela range, mas com carinho."
+        },
+        {
+          "min_percent": 15,
+          "text": "Seu é o cantinho onde o lençol sempre solta."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meio colchão: alguém vai dormir no sofá, e é o John."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase tudo! Só a beirada ainda é território neutro."
+        },
+        {
+          "min_percent": 100,
+          "text": "Colchão inteiro! Paz assinada, carimbada e dormida."
+        }
+      ],
+      "overkill_caption": "Overkill! O colchão agora tem CEP próprio.",
+      "upsell": false
+    },
+    {
+      "id": "coberta-dupla",
+      "category_id": "quarto",
+      "name": "Coberta Anti-Roubo de Madrugada",
+      "description": "Item defensivo. Reduz em 80% o furto noturno de cobertor.",
+      "price": "280.00",
+      "sprite": "coberta-dupla.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Cobriu um dedinho do pé. O mindinho agradece."
+        },
+        {
+          "min_percent": 15,
+          "text": "Um pé inteiro aquecido. O outro segue na luta."
+        },
+        {
+          "min_percent": 40,
+          "text": "Metade da coberta: exatamente a metade que Laila já pega."
+        },
+        {
+          "min_percent": 75,
+          "text": "Só uma perna para fora. Tem gente que prefere."
+        },
+        {
+          "min_percent": 100,
+          "text": "Coberta completa! O roubo continua, mas agora com fartura."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: agora são duas cobertas. Vocês salvaram este casamento.",
+      "upsell": false
+    },
+    {
+      "id": "protetor-auricular",
+      "category_id": "quarto",
+      "name": "Protetor de Ouvido Anti-Ronco",
+      "description": "Golpe Ronco não teve efeito! Válido para os dois lados da cama.",
+      "price": "35.00",
+      "sprite": "protetor-auricular.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Tapou meio ouvido. Ainda dá para ouvir o drama."
+        },
+        {
+          "min_percent": 15,
+          "text": "Um ouvido protegido. Escolha de qual lado dormir."
+        },
+        {
+          "min_percent": 40,
+          "text": "O ronco agora parece só um caminhão distante."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase silêncio. Só falta desligar o despertador dele."
+        },
+        {
+          "min_percent": 100,
+          "text": "Silêncio total! Nem o alarme de incêndio incomoda."
+        }
+      ],
+      "overkill_caption": "Overkill! Isolamento de estúdio. Dá para gravar o ronco em alta fidelidade.",
+      "upsell": true
+    },
+    {
+      "id": "cadeira-gamer",
+      "category_id": "office",
+      "name": "Cadeira Gamer Que Prometia Curar a Lombar",
+      "description": "Tem LED. O LED aumenta a produtividade em 0%.",
+      "price": "1500.00",
+      "sprite": "cadeira-gamer.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você pagou uma rodinha. É a que trava."
+        },
+        {
+          "min_percent": 15,
+          "text": "O apoio de braço é seu. Só o esquerdo."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meia cadeira: tecnicamente, um banquinho."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase completa! Só falta o LED, ou seja, tudo."
+        },
+        {
+          "min_percent": 100,
+          "text": "Cadeira completa! A coluna agradece, o chefe desconfia."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: a cadeira ganhou massagem e já participa das reuniões sozinha.",
+      "upsell": false
+    },
+    {
+      "id": "teclado-barulhento",
+      "category_id": "office",
+      "name": "Teclado Mecânico do Divórcio",
+      "description": "Clique audível a três cômodos. Laila já escondeu o cabo duas vezes.",
+      "price": "600.00",
+      "sprite": "teclado-barulhento.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Uma tecla é sua! É a Scroll Lock."
+        },
+        {
+          "min_percent": 15,
+          "text": "Garantiu as vogais. Dá para gritar em caps lock."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meio teclado: só dá para escrever a lista do mercado."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase tudo. O Enter fica para a próxima aventura."
+        },
+        {
+          "min_percent": 100,
+          "text": "Teclado completo! Os vizinhos já conhecem a nossa senha pelo som."
+        }
+      ],
+      "overkill_caption": "Overkill! Agora cada tecla dispara uma escola de samba.",
+      "upsell": false
+    },
+    {
+      "id": "robo-aspirador",
+      "category_id": "faxina",
+      "name": "Robô Aspirador com Nome de Gente",
+      "description": "Bate na parede, se perde e volta para a base. Já é da família.",
+      "price": "1800.00",
+      "sprite": "robo-aspirador.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você limpou um azulejo. O do canto, atrás da porta."
+        },
+        {
+          "min_percent": 15,
+          "text": "O robô anda em círculos, mas anda por você."
+        },
+        {
+          "min_percent": 40,
+          "text": "Metade da casa limpa! A outra metade a gente não mostra."
+        },
+        {
+          "min_percent": 75,
+          "text": "Só ficou o pelo debaixo do sofá. Ele já mora lá."
+        },
+        {
+          "min_percent": 100,
+          "text": "Robô completo! O batizado é seu: mande sugestões de nome."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: o robô contratou outro robô e virou gerente.",
+      "upsell": false
+    },
+    {
+      "id": "lava-loucas",
+      "category_id": "faxina",
+      "name": "Lava-Louças, a Terapeuta do Casal",
+      "description": "Resolve 90% das discussões. Os outros 10% são sobre como arrumar os pratos nela.",
+      "price": "3000.00",
+      "sprite": "lava-loucas.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Lavou uma colher. Já é mais do que muita gente."
+        },
+        {
+          "min_percent": 15,
+          "text": "Copos por sua conta. O pote de feijão ainda não."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meia carga: a frigideira ficou de molho desde ontem."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase tudo limpo! Só falta alguém guardar."
+        },
+        {
+          "min_percent": 100,
+          "text": "Lava-louças completa! Economizou anos de terapia."
+        }
+      ],
+      "overkill_caption": "Overkill! Agora ela lava, seca e ainda pergunta como foi o nosso dia.",
+      "upsell": false
+    },
+    {
+      "id": "jantar-romantico",
+      "category_id": "lua-de-mel",
+      "name": "Jantar Chique com Porção Minúscula",
+      "description": "Três garfos, um camarão e uma foto. Depois a gente passa no lanche.",
+      "price": "500.00",
+      "sprite": "jantar-romantico.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Pagou a azeitona. Era uma azeitona muito fina."
+        },
+        {
+          "min_percent": 15,
+          "text": "Cobriu o couvert que ninguém pediu."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meio jantar: a gente divide o camarão."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase tudo! Lavamos só uns pratos na saída."
+        },
+        {
+          "min_percent": 100,
+          "text": "Jantar completo! Brindaremos a você com o dedinho levantado."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: pedimos o vinho do fim da lista, sem olhar o preço.",
+      "upsell": false
+    },
+    {
+      "id": "passagem-aventura",
+      "category_id": "lua-de-mel",
+      "name": "Passagem Para Bem Longe do Grupo da Família",
+      "description": "Usaram Voar! Destino: qualquer lugar sem sinal de celular.",
+      "price": "4500.00",
+      "sprite": "passagem-aventura.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Você pagou o amendoim do avião. Era pago mesmo."
+        },
+        {
+          "min_percent": 15,
+          "text": "Garantiu a mala de mão. Ela não coube no bagageiro."
+        },
+        {
+          "min_percent": 40,
+          "text": "Chegamos na metade! Alguém busca a gente em alto-mar?"
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase lá: a gente vai a pé do aeroporto."
+        },
+        {
+          "min_percent": 100,
+          "text": "Passagem completa! Mandaremos foto com pé na areia."
+        }
+      ],
+      "overkill_caption": "Overkill! Janela, corredor e o assento do meio vazio. Isso é poder.",
+      "upsell": false
+    },
+    {
+      "id": "ima-de-geladeira",
+      "category_id": "lua-de-mel",
+      "name": "Ímã de Geladeira Obrigatório",
+      "description": "Drop garantido de toda viagem. Ocupa espaço no inventário para sempre.",
+      "price": "30.00",
+      "sprite": "ima-de-geladeira.webp",
+      "captions": [
+        {
+          "min_percent": 1,
+          "text": "Pagou o ímã, mas sem a parte que gruda."
+        },
+        {
+          "min_percent": 15,
+          "text": "Ímã genérico. Está escrito 'Lembrança de Cidade'."
+        },
+        {
+          "min_percent": 40,
+          "text": "Meio ímã: segura metade da conta de luz."
+        },
+        {
+          "min_percent": 75,
+          "text": "Quase perfeito! Só está um pouco torto, igual à torre."
+        },
+        {
+          "min_percent": 100,
+          "text": "Ímã completo! Vai segurar o boleto mais importante da casa."
+        }
+      ],
+      "overkill_caption": "Modo Patrão: agora precisamos de outra geladeira só para os ímãs.",
+      "upsell": true
+    }
+  ],
+  "chips": [
+    {
+      "id": "basica",
+      "label": "Cota Básica",
+      "percent": 10
+    },
+    {
+      "id": "povo",
+      "label": "⭐ Escolha do Povo",
+      "percent": 35
+    },
+    {
+      "id": "lendario",
+      "label": "Modo Lendário",
+      "percent": 100
+    }
+  ],
+  "default_percent": 35,
+  "immortal_tiers": [
+    {
+      "id": "gold",
+      "name": "Recado Imortal Dourado",
+      "price": "50.00",
+      "description": "Moldura dourada e lugar fixo no Hall da Fama. O recado que o admin não apaga. Vale zoeira, mas respeite a avó."
+    },
+    {
+      "id": "legendary",
+      "name": "Modo Lendário",
+      "price": "100.00",
+      "description": "Borda holográfica animada no topo do Hall da Fama. Brilha mais que o vestido. Quase."
+    }
+  ]
+}

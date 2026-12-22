@@ -1,0 +1,40 @@
+# Cópia local do plano com o nome original (a versionada é CLAUDE_IMPLEMENTATION_PLAN.md)
+plano_de_implementa_o_*.md
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.schemathesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+mutants/
+
+# Node
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# Dados locais
+*.db
+*.db-shm
+*.db-wal
+backups/
+media-src/
+
+.DS_Store
+.idea/
+.vscode/
