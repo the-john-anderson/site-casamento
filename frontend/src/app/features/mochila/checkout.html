@@ -1,0 +1,252 @@
+<div class="layout">
+  <div class="main">
+    <ng-content />
+
+    <form id="checkout" novalidate autocomplete="on" (submit)="pay($event)">
+      @if (failure() || summary().length > 0) {
+        <div #problems class="problems" role="alert" tabindex="-1" data-testid="problems">
+          @if (failure(); as problem) {
+            <h2>{{ problem.title }}</h2>
+            @for (message of problem.messages; track message) {
+              <p>{{ message }}</p>
+            }
+            @if (problem.offerPix && payment()?.methods?.includes('pix')) {
+              <button pmButton type="button" variant="outlined" (click)="choose('pix')">
+                Trocar para Pix
+              </button>
+            }
+          }
+          @if (summary().length > 0) {
+            <h2>Falta pouco! Confira:</h2>
+            <ul>
+              @for (entry of summary(); track entry.message) {
+                <li>
+                  @if (entry.field) {
+                    <button type="button" (click)="goTo(entry)">{{ entry.message }}</button>
+                  } @else {
+                    {{ entry.message }}
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <section class="panel public" aria-labelledby="mural-title">
+        <header>
+          <h2 id="mural-title">Seu recado</h2>
+          <p class="badge"><pm-icon name="eye" />Aparece no mural</p>
+        </header>
+        <pm-text-field
+          label="Seu nome ou apelido"
+          hint="Do jeito que os noivos te conhecem: Tia do Pavê, Primo do Churrasco..."
+          autocomplete="nickname"
+          data-testid="nickname"
+          [formField]="form.nickname"
+        />
+        <pm-text-field
+          [label]="
+            wantsImmortal() ? 'Recado para John & Laila' : 'Recado para John & Laila (opcional)'
+          "
+          multiline
+          [rows]="3"
+          hint="Vai para o mural quando o pagamento cair. Só texto, sem links."
+          data-testid="message"
+          [formField]="form.message"
+        />
+        <p class="grandma"><pm-icon name="alert" />Vale zoeira, mas respeite a avó. Ela lê tudo.</p>
+        <app-tier-picker [nickname]="form.nickname().value()" [message]="form.message().value()" />
+      </section>
+
+      <section class="panel private" aria-labelledby="payer-title">
+        <header>
+          <h2 id="payer-title">Dados fiscais</h2>
+          <p class="badge"><pm-icon name="lock" />Só para o pagamento</p>
+        </header>
+        <p class="promise">
+          Nada daqui aparece no mural. Seu CPF não fica guardado com a gente: ele só passa pelo site
+          a caminho da empresa que processa o pagamento. Nome e e-mail servem para o recibo e para
+          os noivos saberem quem agradecer.
+        </p>
+        <pm-text-field
+          label="Nome completo de quem paga"
+          autocomplete="name"
+          data-testid="full-name"
+          [formField]="form.full_name"
+        />
+        <div class="pair">
+          <pm-text-field
+            label="CPF"
+            inputMode="numeric"
+            placeholder="000.000.000-00"
+            data-testid="cpf"
+            [pmInputMask]="maskCpf"
+            [formField]="form.cpf"
+          />
+          <pm-text-field
+            label="E-mail"
+            type="email"
+            inputMode="email"
+            autocomplete="email"
+            data-testid="email"
+            [formField]="form.email"
+          />
+        </div>
+
+        <fieldset class="methods">
+          <legend>Como você quer pagar?</legend>
+          @for (option of payment()?.methods; track option) {
+            <label class="method">
+              <input
+                type="radio"
+                name="method"
+                class="sr-only"
+                [value]="option"
+                [checked]="method() === option"
+                (change)="choose(option)"
+              />
+              <pm-icon [name]="option === 'pix' ? 'copy' : 'card'" />
+              <span>
+                @if (option === 'pix') {
+                  <strong>Pix</strong>
+                  <small>QR Code na próxima tela</small>
+                } @else {
+                  <strong>Cartão de crédito</strong>
+                  <small>
+                    @if (installmentChoices().length > 1) {
+                      Até {{ installmentChoices().length }}x sem juros
+                    } @else {
+                      À vista
+                    }
+                  </small>
+                }
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        @if (method() === 'credit_card') {
+          <div class="card-fields" role="group" aria-label="Dados do cartão">
+            <pm-text-field
+              label="Número do cartão"
+              inputMode="numeric"
+              autocomplete="cc-number"
+              placeholder="0000 0000 0000 0000"
+              data-testid="card-number"
+              [pmInputMask]="maskCardNumber"
+              [formField]="form.card.number"
+            />
+            <pm-text-field
+              label="Nome impresso no cartão"
+              autocomplete="cc-name"
+              data-testid="card-holder"
+              [formField]="form.card.holder_name"
+            />
+            <div class="pair even">
+              <pm-text-field
+                label="Validade"
+                inputMode="numeric"
+                autocomplete="cc-exp"
+                placeholder="MM/AA"
+                data-testid="card-expiry"
+                [pmInputMask]="maskExpiry"
+                [formField]="form.card.expiry"
+              />
+              <pm-text-field
+                label="CVV"
+                inputMode="numeric"
+                autocomplete="cc-csc"
+                placeholder="123"
+                data-testid="card-cvv"
+                [pmInputMask]="maskCvv"
+                [formField]="form.card.cvv"
+              />
+            </div>
+            <div class="pair even">
+              <pm-text-field
+                label="CEP da fatura"
+                inputMode="numeric"
+                autocomplete="billing postal-code"
+                placeholder="00000-000"
+                data-testid="postal-code"
+                [pmInputMask]="maskPostalCode"
+                [formField]="form.card.postal_code"
+              />
+              <pm-text-field
+                label="Número"
+                hint="Do endereço da fatura"
+                data-testid="address-number"
+                [formField]="form.card.address_number"
+              />
+            </div>
+            <pm-text-field
+              label="Telefone com DDD"
+              type="tel"
+              inputMode="tel"
+              autocomplete="tel-national"
+              placeholder="(11) 99999-9999"
+              data-testid="phone"
+              [pmInputMask]="maskPhone"
+              [formField]="form.card.phone"
+            />
+            <div class="installments">
+              <label for="parcelas">Parcelas</label>
+              <select id="parcelas" (change)="chooseInstallments($event)">
+                @for (choice of installmentChoices(); track choice.count) {
+                  <option [value]="choice.count" [selected]="choice.count === installments()">
+                    {{ choice.label }}
+                  </option>
+                }
+              </select>
+            </div>
+            <p class="promise">
+              Os dados do cartão vão direto para o processador do pagamento e somem daqui depois do
+              envio.
+            </p>
+          </div>
+        }
+      </section>
+    </form>
+  </div>
+
+  <aside class="receipt" aria-labelledby="receipt-title">
+    <h2 id="receipt-title">Notinha da lojinha</h2>
+    <dl>
+      @for (entry of mochila.entries(); track entry.itemId) {
+        <div>
+          <dt>{{ entry.item.name }}</dt>
+          <dd>{{ entry.amount | brl }}</dd>
+        </div>
+      }
+      @if (draft.immortalTotal() > 0) {
+        <div>
+          <dt>Recado imortal</dt>
+          <dd>{{ draft.immortalTotal() | brl }}</dd>
+        </div>
+      }
+      <div class="total">
+        <dt>Total</dt>
+        <dd data-testid="total">{{ draft.total() | brl }}</dd>
+      </div>
+    </dl>
+    @if (totalProblem()) {
+      <p class="floor" role="status">{{ totalProblem() }}</p>
+    }
+    <button
+      pmButton
+      type="submit"
+      form="checkout"
+      size="lg"
+      data-testid="pay"
+      [loading]="sending()"
+    >
+      @if (method() === 'pix') {
+        Gerar o Pix
+      } @else {
+        Pagar <span class="font-body font-bold">{{ draft.total() | brl }}</span>
+      }
+    </button>
+    <p class="fine">Os noivos pagam as taxas. Presente simbólico, sem entrega em casa.</p>
+  </aside>
+</div>

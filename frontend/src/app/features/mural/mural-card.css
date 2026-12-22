@@ -1,0 +1,261 @@
+:host {
+  --card-ink: var(--pm-ink);
+  --card-edge: #b98a4a;
+  --card-bg: var(--md-inverse-surface);
+  --card-fg: var(--md-inverse-on-surface);
+  --card-soft: color-mix(in oklab, var(--card-bg) 88%, var(--card-edge));
+  --plate-bg: var(--md-tertiary-container);
+  --plate-fg: var(--md-on-tertiary-container);
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+:host([data-tier='gold']) {
+  --card-edge: var(--md-primary);
+  --card-bg: #40290a;
+  --card-fg: var(--md-on-primary-container);
+  --card-soft: var(--md-primary-container);
+  --plate-bg: var(--md-primary);
+  --plate-fg: var(--md-on-primary);
+}
+
+:host([data-tier='legendary']) {
+  --card-edge: var(--md-tertiary);
+  --card-bg: var(--md-surface-container-lowest);
+  --card-fg: var(--md-on-surface);
+  --card-soft: var(--md-surface-container-high);
+  --plate-bg: var(--md-on-surface);
+  --plate-fg: var(--md-inverse-on-surface);
+}
+
+article {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Plaquinha com o nome de quem fala, encaixada na borda da caixa. */
+.plate {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin: 0 0 -0.875rem 1rem;
+  padding: 4px;
+  background: var(--card-ink);
+}
+
+.plate-body {
+  --icon-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.875rem 0.375rem;
+  background: var(--plate-bg);
+  color: var(--plate-fg);
+}
+
+h3 {
+  min-width: 0;
+  font-size: 1.1875rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.frame,
+.edge {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 4px;
+}
+
+.frame {
+  background: var(--card-ink);
+}
+
+.edge {
+  overflow: hidden;
+  background: var(--card-edge);
+}
+
+:host([data-tier='gold']) .edge,
+:host([data-tier='legendary']) .edge {
+  padding: 8px;
+}
+
+/* Bisel da moldura dourada: luz em cima, sombra embaixo. */
+:host([data-tier='gold']) .edge {
+  background: linear-gradient(
+    #ffe9b0 0 4px,
+    var(--md-primary) 4px calc(100% - 4px),
+    #a96f12 calc(100% - 4px)
+  );
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem 0.875rem;
+  background: var(--card-bg);
+  color: var(--card-fg);
+}
+
+.rank {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--md-primary);
+}
+
+.speech {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.portrait {
+  flex: none;
+  padding: 4px;
+  border: 2px solid var(--card-edge);
+  background: var(--card-soft);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-body-lg);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin-top: auto;
+  padding-top: 0.625rem;
+  border-top: 2px dashed color-mix(in oklab, var(--card-edge) 60%, transparent);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+}
+
+.gifts {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 0.25rem 1rem;
+}
+
+.gifts li {
+  --icon-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.gifts pm-sprite {
+  flex: none;
+  width: 2rem;
+}
+
+.gifts span,
+.others li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--pm-touch);
+  padding-inline: 0.25rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A moldura recorta o que passa dela, então o foco fica para dentro. */
+summary:focus-visible {
+  outline-color: currentcolor;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.others {
+  padding: 0 0 0.375rem 1.25rem;
+  list-style: square;
+}
+
+time {
+  align-self: flex-end;
+  font-style: italic;
+}
+
+/* Folha holográfica: faixas duras que correm por trás da moldura. Só `transform` anima. */
+.holo {
+  --holo-1: var(--md-tertiary);
+  --holo-2: var(--md-primary);
+  --holo-3: var(--md-secondary);
+  --holo-4: #8ab8ff;
+  position: absolute;
+  inset: 0 -40rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--holo-1) 0 40px,
+    color-mix(in oklab, var(--holo-1), var(--holo-2)) 40px 80px,
+    var(--holo-2) 80px 120px,
+    color-mix(in oklab, var(--holo-2), var(--holo-3)) 120px 160px,
+    var(--holo-3) 160px 200px,
+    color-mix(in oklab, var(--holo-3), var(--holo-4)) 200px 240px,
+    var(--holo-4) 240px 280px,
+    color-mix(in oklab, var(--holo-4), var(--holo-1)) 280px 320px
+  );
+  transform: skewX(-35deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .holo {
+    animation: holo 6s linear infinite paused;
+  }
+
+  .holo[data-onscreen] {
+    animation-play-state: running;
+  }
+
+  :host-context([data-still]) .holo {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes holo {
+  from {
+    transform: skewX(-35deg) translateX(0);
+  }
+  to {
+    transform: skewX(-35deg) translateX(320px);
+  }
+}
+
+@media (width >= 64rem) {
+  :host([data-tier='legendary']) .body {
+    padding: 1.75rem 1.5rem 1rem;
+  }
+
+  :host([data-tier='legendary']) .message {
+    font-size: 1.3125rem;
+  }
+
+  :host([data-tier='legendary']) .portrait {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+}

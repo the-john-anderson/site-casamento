@@ -1,0 +1,302 @@
+:host {
+  display: block;
+}
+
+.hall {
+  position: relative;
+  padding-block: 4.5rem 13rem;
+  overflow: hidden;
+  /* O pôr do sol tem altura fixa no pé da seção: os textos ficam sempre no céu escuro. */
+  background: linear-gradient(
+    to top,
+    var(--pm-sky-4) 0 28px,
+    color-mix(in oklab, var(--pm-sky-3), var(--pm-sky-4)) 28px 44px,
+    var(--pm-sky-3) 44px 72px,
+    color-mix(in oklab, var(--pm-sky-2), var(--pm-sky-3)) 72px 96px,
+    var(--pm-sky-2) 96px 136px,
+    color-mix(in oklab, var(--pm-sky-1), var(--pm-sky-2)) 136px 200px,
+    var(--pm-sky-1) 200px calc(100% - 24px),
+    color-mix(in oklab, var(--pm-sky-1), var(--md-surface)) calc(100% - 24px)
+  );
+}
+
+/* Estrelas em um ladrilho grande, para a repetição não saltar aos olhos. */
+.stars {
+  position: absolute;
+  inset: 0 0 14rem;
+  background-image:
+    radial-gradient(circle at 24px 40px, var(--md-on-surface) 2px, transparent 2.5px),
+    radial-gradient(circle at 212px 148px, var(--md-on-surface) 2px, transparent 2.5px),
+    radial-gradient(circle at 148px 24px, var(--md-primary) 2px, transparent 2.5px),
+    radial-gradient(circle at 92px 188px, var(--md-outline) 2px, transparent 2.5px),
+    radial-gradient(circle at 276px 72px, var(--md-outline) 2px, transparent 2.5px);
+  background-size: 312px 296px;
+}
+
+.hall > .page {
+  position: relative;
+  z-index: 1;
+}
+
+.hall-header {
+  --icon-size: 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2.5rem;
+  text-align: center;
+}
+
+.hall-header > pm-icon {
+  color: var(--md-primary);
+  filter: drop-shadow(0 4px 0 var(--pm-ink));
+}
+
+.hall-header p {
+  max-width: 34rem;
+  color: var(--md-on-surface-variant);
+  text-wrap: pretty;
+}
+
+.hall-header button {
+  --icon-size: 1.125rem;
+}
+
+#hall-titulo {
+  color: var(--md-primary);
+  font-size: var(--text-display);
+  line-height: var(--text-display--line-height);
+  text-shadow:
+    0 3px 0 #8a5a08,
+    0 7px 0 var(--pm-ink);
+}
+
+.hall-grid,
+.notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.hall-grid > li,
+.notes > li {
+  min-width: 0;
+}
+
+/* O céu por trás do texto apaga as estrelas que cairiam entre as letras. */
+.hall-header h2,
+.hall-header p,
+.hall-header button,
+.pedestal p {
+  background-color: var(--pm-sky-1);
+}
+
+.center {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.pedestal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+.pedestal p {
+  max-width: 30rem;
+  font-size: var(--text-body-lg);
+}
+
+/* Coroa sobre um pedestal de pedra em três degraus. */
+.statue {
+  --icon-size: 3.5rem;
+  display: grid;
+  place-items: start center;
+  width: 9rem;
+  height: 8rem;
+  color: var(--md-outline-variant);
+  background:
+    linear-gradient(var(--md-outline), var(--md-outline)) 50% 60px / 6rem 12px no-repeat,
+    linear-gradient(var(--md-outline-variant), var(--md-outline-variant)) 50% 72px / 5rem 40px
+      no-repeat,
+    linear-gradient(var(--md-outline), var(--md-outline)) 50% 112px / 7.5rem 16px no-repeat;
+}
+
+.hills {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5rem;
+  background: color-mix(in oklab, var(--pm-meadow-dark) 70%, var(--pm-sky-1));
+  clip-path: polygon(
+    0 60%,
+    6% 60%,
+    6% 40%,
+    14% 40%,
+    14% 20%,
+    26% 20%,
+    26% 40%,
+    34% 40%,
+    34% 60%,
+    46% 60%,
+    46% 80%,
+    56% 80%,
+    56% 60%,
+    64% 60%,
+    64% 40%,
+    70% 40%,
+    70% 20%,
+    76% 20%,
+    76% 0,
+    86% 0,
+    86% 20%,
+    92% 20%,
+    92% 40%,
+    100% 40%,
+    100% 100%,
+    0 100%
+  );
+}
+
+.meadow {
+  position: relative;
+  padding-block: 3rem 5rem;
+  background:
+    conic-gradient(from 0deg at 4px 8px, transparent 75%, var(--pm-meadow) 0) 0 0 / 72px 56px,
+    conic-gradient(from 0deg at 4px 8px, transparent 75%, var(--pm-meadow) 0) 44px 30px / 72px 56px,
+    var(--pm-meadow-dark);
+  border-top: 8px solid var(--pm-meadow);
+}
+
+/* Quadro de missões da vila: tábuas, ripa clara no topo e dois postes. */
+.board {
+  --wood: #4b2f16;
+  --wood-dark: #3b2410;
+  --wood-light: #8a5a2b;
+  position: relative;
+  padding: 1.25rem 1rem 2rem;
+  border: 4px solid var(--pm-ink);
+  background: repeating-linear-gradient(var(--wood) 0 60px, var(--wood-dark) 60px 64px);
+  box-shadow:
+    inset 0 0 0 6px var(--wood-light),
+    0 8px 0 0 var(--pm-ink);
+}
+
+.board::before,
+.board::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 1.75rem;
+  height: 3rem;
+  border: 4px solid var(--pm-ink);
+  border-top: 0;
+  background: var(--wood-light);
+}
+
+.board::before {
+  left: 12%;
+}
+
+.board::after {
+  right: 12%;
+}
+
+.board-header {
+  --icon-size: 1.125rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 0.25rem 1.75rem;
+  color: var(--md-on-primary-container);
+}
+
+#mural-titulo {
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
+}
+
+.placeholder {
+  height: 12rem;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--md-inverse-surface) 45%, var(--wood));
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  max-width: 34rem;
+  margin: 1rem auto 0;
+  padding: 1.5rem 1.25rem;
+  border: 4px solid var(--pm-ink);
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.notice-title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.end {
+  color: var(--md-on-primary-container);
+}
+
+@media (width >= 40rem) {
+  .hall-grid,
+  .notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+
+  .hall-grid > [data-tier='legendary'],
+  .notes > .long {
+    grid-column: span 2;
+  }
+
+  .board {
+    padding-inline: 1.75rem;
+  }
+}
+
+@media (width >= 64rem) {
+  .hall-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .hall-grid > li {
+    grid-column: span 2;
+  }
+
+  .hall-grid > [data-tier='legendary'] {
+    grid-column: span 3;
+  }
+
+  /* Lendário sem par: ocupa o espaço que um dourado completa ao lado. */
+  .hall-grid
+    > [data-tier='legendary']:nth-child(odd):not(:only-child, :has(+ [data-tier='legendary'])) {
+    grid-column: span 4;
+  }
+
+  .hall-grid > [data-tier='legendary']:only-child {
+    grid-column: 2 / span 4;
+  }
+
+  .notes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .board {
+    padding-inline: 2.5rem;
+  }
+}

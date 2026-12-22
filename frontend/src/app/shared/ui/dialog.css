@@ -1,0 +1,100 @@
+@layer components {
+  dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: min(44rem, calc(100dvh - 2rem));
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 3px solid var(--pm-ink);
+    border-radius: var(--shape-dialog);
+    background: var(--md-surface-container-high);
+    color: var(--md-on-surface);
+    box-shadow: var(--elevation-4);
+    opacity: 0;
+    transform: scale(0.88);
+    transition:
+      transform var(--motion-spatial),
+      opacity var(--motion-effects),
+      overlay var(--motion-effects) allow-discrete,
+      display var(--motion-effects) allow-discrete;
+  }
+
+  dialog[open] {
+    display: flex;
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: scale(0.88);
+    }
+  }
+
+  dialog::backdrop {
+    background: rgb(11 8 28 / 72%);
+  }
+
+  .panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1rem 0.5rem 1.75rem;
+  }
+
+  h2 {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+  }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 1.5rem 1rem;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 0.75rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  footer:empty {
+    display: none;
+  }
+
+  @media (width < 40rem) {
+    dialog.sheet {
+      width: 100%;
+      max-height: 92dvh;
+      margin: auto 0 0;
+      border-width: 3px 0 0;
+      border-radius: var(--shape-sheet);
+      opacity: 1;
+      transform: translateY(100%);
+    }
+
+    dialog.sheet[open] {
+      transform: none;
+    }
+
+    @starting-style {
+      dialog.sheet[open] {
+        transform: translateY(100%);
+      }
+    }
+  }
+}

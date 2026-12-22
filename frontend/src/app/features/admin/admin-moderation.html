@@ -1,0 +1,105 @@
+<section aria-labelledby="moderacao-titulo">
+  <div class="heading">
+    <h2 id="moderacao-titulo">Moderação</h2>
+    @if (feed.loaded()) {
+      <button
+        pmButton
+        type="button"
+        variant="outlined"
+        [loading]="feed.refreshing()"
+        (click)="feed.refresh()"
+      >
+        <pm-icon name="refresh" /> Atualizar
+      </button>
+    }
+  </div>
+  <p class="soft">Ocultar tira o recado do site na hora. Dá para mostrar de novo quando quiser.</p>
+  <p class="sr-only" role="status">{{ announcement() }}</p>
+
+  @if (feed.items().length > 0) {
+    <ul>
+      @for (entry of feed.items(); track entry.id) {
+        <li [class.hidden-entry]="entry.hidden" [attr.data-entry]="entry.id">
+          <div class="text">
+            <h3 dir="auto">{{ entry.nickname }}</h3>
+            <p class="soft">
+              {{ entry.published_at | fullDate: 'short' }}
+              @if (entry.tier !== 'none') {
+                <span class="tag">
+                  <pm-icon name="crown" />{{ entry.tier === 'gold' ? 'Dourado' : 'Lendário' }}
+                </span>
+              }
+              @if (entry.hidden) {
+                <span class="tag off"><pm-icon name="eye-off" />Oculto</span>
+              }
+            </p>
+            <p class="message" dir="auto">{{ entry.message }}</p>
+            <p class="soft">{{ entry.item_names.join(', ') }}</p>
+          </div>
+          <button
+            pmButton
+            type="button"
+            [variant]="entry.hidden ? 'tonal' : 'outlined'"
+            [loading]="saving().has(entry.id)"
+            (click)="toggle(entry)"
+          >
+            <pm-icon [name]="entry.hidden ? 'eye' : 'eye-off'" />
+            {{ entry.hidden ? 'Mostrar de novo' : 'Ocultar' }}
+            <span class="sr-only"> o recado de {{ entry.nickname }}</span>
+          </button>
+          @if (failure(); as failure) {
+            @if (failure.id === entry.id) {
+              <div class="failure" role="alert">
+                <p>
+                  Não deu para {{ entry.hidden ? 'mostrar' : 'ocultar' }}: o recado voltou a ficar
+                  como estava. {{ failure.error.message }}
+                </p>
+                @if (failure.error.kind === 'unauthorized' || failure.error.kind === 'network') {
+                  <p><a href="/admin">Recarregar e entrar de novo</a></p>
+                }
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+  } @else if (feed.loaded()) {
+    <p class="mt-4">Nenhum recado para moderar. A família está se comportando, por enquanto.</p>
+  } @else if (!feed.error()) {
+    <p class="mt-4" role="status">Lendo os recados...</p>
+  }
+
+  @if (feed.error(); as error) {
+    <app-admin-problem class="mt-6 block" [error]="error" (retry)="feed.retry()" />
+  } @else if (feed.hasMore()) {
+    <p class="mt-6 text-center">
+      <button
+        pmButton
+        type="button"
+        variant="tonal"
+        [loading]="feed.loadingMore()"
+        (click)="feed.loadMore()"
+      >
+        Carregar mais recados
+      </button>
+    </p>
+  }
+</section>
+
+<pm-dialog heading="Ocultar este recado?" [(open)]="confirming">
+  @if (candidate(); as entry) {
+    <p>
+      <strong dir="auto">{{ entry.nickname }}</strong> escreveu:
+    </p>
+    <blockquote class="message" dir="auto">{{ entry.message }}</blockquote>
+    @if (entry.tier !== 'none') {
+      <p>Este é um Recado Imortal: a pessoa pagou pelo destaque.</p>
+    }
+  }
+  <button pmDialogActions pmButton type="button" variant="outlined" (click)="confirming.set(false)">
+    Deixar no mural
+  </button>
+  <button pmDialogActions pmButton type="button" variant="danger" (click)="confirmHide()">
+    Ocultar do mural
+  </button>
+</pm-dialog>

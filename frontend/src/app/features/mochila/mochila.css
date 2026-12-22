@@ -1,0 +1,75 @@
+.bag {
+  padding-block: 2.5rem 5rem;
+}
+
+h1 {
+  margin-bottom: 1.75rem;
+}
+
+.waiting {
+  --icon-size: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 2rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.5rem 1.5rem 0.5rem 1.5rem;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.waiting p {
+  flex: 1 1 12rem;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 34rem;
+}
+
+pm-pixel-frame.empty {
+  display: block;
+  max-width: none;
+}
+
+.empty-body {
+  --icon-size: 4rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+}
+
+.empty-body pm-icon {
+  color: var(--md-outline);
+}
+
+.empty-body .text-title {
+  font-family: var(--font-display);
+}
+
+.empty-body a {
+  margin-top: 0.75rem;
+}
+
+.more {
+  --icon-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--pm-touch);
+  margin-top: 0.75rem;
+  color: var(--md-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.loading {
+  display: grid;
+  gap: 1rem;
+}

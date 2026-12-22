@@ -1,0 +1,13 @@
+.angular
+.env*
+.husky
+coverage
+dist
+e2e
+node_modules
+playwright-report
+test-results
+**/*.md
+**/*.spec.ts
+Dockerfile
+.dockerignore

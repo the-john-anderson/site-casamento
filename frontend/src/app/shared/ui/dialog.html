@@ -1,0 +1,19 @@
+<dialog
+  #dialog
+  [class.sheet]="variant() === 'sheet'"
+  [attr.aria-labelledby]="headingId"
+  (cancel)="onCancel($event)"
+  (close)="onClose($event)"
+  (mousedown)="onBackdrop($event)"
+>
+  <div class="panel">
+    <header>
+      <h2 [id]="headingId">{{ heading() }}</h2>
+      @if (dismissible()) {
+        <button pmIconButton type="button" icon="close" (click)="open.set(false)">Fechar</button>
+      }
+    </header>
+    <div class="content"><ng-content /></div>
+    <footer><ng-content select="[pmDialogActions]" /></footer>
+  </div>
+</dialog>

@@ -1,0 +1,113 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card {
+  --card-padding: 0;
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Vitrine: parede na cor da seção, prateleira de madeira embaixo. */
+.shelf {
+  display: grid;
+  place-items: end center;
+  padding: 1rem 0.5rem 14px;
+  border-right: 3px solid var(--pm-ink);
+  background:
+    linear-gradient(#8a5a34 0 4px, #5d3820 4px) bottom / 100% 14px no-repeat,
+    linear-gradient(90deg, rgb(14 10 34 / 16%) 50%, transparent 0) 0 0 / 16px 100%,
+    var(--shelf, var(--pm-sky-2));
+}
+
+.shelf pm-sprite {
+  transform-origin: bottom;
+  transition: transform var(--motion-spatial);
+}
+
+.card:hover .shelf pm-sprite {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem 1.125rem;
+}
+
+h4 {
+  font-size: 1.1875rem;
+  line-height: 1.15;
+}
+
+/* Etiqueta de papel com furo. */
+.price {
+  position: relative;
+  padding: 0.125rem 0.625rem 0.125rem 1.375rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: 0.75rem 0.25rem 0.25rem 0.75rem;
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.price::before {
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 0.5rem;
+  width: 6px;
+  height: 6px;
+  background: var(--pm-ink);
+  content: '';
+}
+
+.joke {
+  color: var(--md-on-surface-variant);
+  line-height: 1.4;
+}
+
+.cta {
+  align-self: stretch;
+  margin-top: auto;
+  padding-inline: 0.625rem;
+}
+
+@media (width >= 40rem) {
+  .card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .shelf {
+    height: 10.5rem;
+    border-right: 0;
+    border-bottom: 3px solid var(--pm-ink);
+  }
+
+  .info {
+    gap: 0.625rem;
+    padding: 1.125rem 1.25rem 1.375rem;
+  }
+
+  h4 {
+    font-size: var(--text-title);
+  }
+
+  .price {
+    margin-top: -2.25rem;
+  }
+
+  h4 {
+    order: 0;
+  }
+
+  .price {
+    order: -1;
+  }
+}

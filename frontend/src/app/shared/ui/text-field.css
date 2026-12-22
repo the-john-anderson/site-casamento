@@ -1,0 +1,98 @@
+@layer components {
+  :host {
+    display: block;
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-weight: 600;
+  }
+
+  .required {
+    color: var(--md-tertiary);
+  }
+
+  .box {
+    display: flex;
+    align-items: stretch;
+    border: 2px solid var(--md-outline);
+    border-radius: var(--shape-field);
+    background: var(--md-surface-container-lowest);
+    transition:
+      border-radius var(--motion-spatial-fast),
+      border-color var(--motion-effects);
+  }
+
+  .box:focus-within {
+    border-color: var(--md-primary);
+    border-radius: var(--shape-md);
+    outline: 2px solid var(--md-primary);
+  }
+
+  .box.invalid {
+    border-color: var(--md-error);
+  }
+
+  .box.disabled {
+    opacity: 0.6;
+  }
+
+  .prefix {
+    display: grid;
+    place-items: center;
+    padding-left: 0.875rem;
+    color: var(--md-on-surface-variant);
+    font-weight: 600;
+  }
+
+  input,
+  textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--md-on-surface);
+    /* 16px ou mais: abaixo disso o Safari do iPhone dá zoom ao focar. */
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  ::placeholder {
+    color: var(--md-outline);
+    opacity: 1;
+  }
+
+  .support {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.375rem;
+    color: var(--md-on-surface-variant);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+  }
+
+  .error,
+  .over {
+    color: var(--md-error);
+    font-weight: 600;
+  }
+
+  .counter {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+}

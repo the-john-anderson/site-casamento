@@ -1,0 +1,74 @@
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* Recorte em degraus de 1 "pixel" (--px) para cantos 16-bit. */
+.pixel-corners {
+  --px: 4px;
+  clip-path: polygon(
+    0 calc(var(--px) * 2),
+    var(--px) calc(var(--px) * 2),
+    var(--px) var(--px),
+    calc(var(--px) * 2) var(--px),
+    calc(var(--px) * 2) 0,
+    calc(100% - var(--px) * 2) 0,
+    calc(100% - var(--px) * 2) var(--px),
+    calc(100% - var(--px)) var(--px),
+    calc(100% - var(--px)) calc(var(--px) * 2),
+    100% calc(var(--px) * 2),
+    100% calc(100% - var(--px) * 2),
+    calc(100% - var(--px)) calc(100% - var(--px) * 2),
+    calc(100% - var(--px)) calc(100% - var(--px)),
+    calc(100% - var(--px) * 2) calc(100% - var(--px)),
+    calc(100% - var(--px) * 2) 100%,
+    calc(var(--px) * 2) 100%,
+    calc(var(--px) * 2) calc(100% - var(--px)),
+    var(--px) calc(100% - var(--px)),
+    var(--px) calc(100% - var(--px) * 2),
+    0 calc(100% - var(--px) * 2)
+  );
+}
+
+/* Faixas duras de céu, sem gradiente suave: a paleta limitada faz o entardecer. */
+.dusk-sky {
+  background: linear-gradient(
+    var(--pm-sky-1) 0 38%,
+    color-mix(in oklab, var(--pm-sky-1), var(--pm-sky-2)) 38% 54%,
+    var(--pm-sky-2) 54% 70%,
+    color-mix(in oklab, var(--pm-sky-2), var(--pm-sky-3)) 70% 82%,
+    var(--pm-sky-3) 82% 92%,
+    var(--pm-sky-4) 92%
+  );
+}
+
+/* Serrilha de campina para separar seções: use em um elemento vazio com aria-hidden. */
+.meadow-edge {
+  height: 16px;
+  background:
+    conic-gradient(from 0deg at 8px 8px, var(--pm-meadow) 25%, transparent 0) 0 0 / 16px 16px
+      repeat-x,
+    linear-gradient(transparent 8px, var(--pm-meadow) 8px);
+}
+
+/* Espaço reservado enquanto o conteúdo carrega. */
+.skeleton {
+  border-radius: var(--shape-card);
+  background: var(--md-surface-container-high);
+  animation: pm-blink 1.2s steps(2, jump-none) infinite;
+}
+
+@keyframes pm-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+.page {
+  width: 100%;
+  max-width: var(--pm-page);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}

@@ -1,0 +1,45 @@
+<section class="page bag" aria-labelledby="mochila-title">
+  <h1 id="mochila-title" class="text-display">Sua Mochila</h1>
+
+  @if (activeOrder.id(); as orderId) {
+    <div class="waiting">
+      <pm-icon name="alert" />
+      <p>Você já tem um pedido esperando o pagamento.</p>
+      <a pmButton variant="tonal" [routerLink]="['/pedido', orderId]">Voltar ao pedido</a>
+    </div>
+  }
+
+  @if (mochila.restored() && mochila.isEmpty()) {
+    <pm-pixel-frame class="empty">
+      <div class="empty-body">
+        <pm-icon name="bag" />
+        <p class="text-title">Só tem vento aqui dentro.</p>
+        <p>Passe na lojinha e escolha um presente. Um pedacinho já vale.</p>
+        <a pmButton size="lg" routerLink="/" fragment="lojinha">Ir para a lojinha</a>
+      </div>
+    </pm-pixel-frame>
+  } @else if (catalog.status() === 'error') {
+    <div class="empty">
+      <p class="text-body-lg" role="alert">{{ catalog.error()?.message }}</p>
+      <button pmButton type="button" variant="tonal" (click)="catalog.load()">
+        Tentar de novo
+      </button>
+    </div>
+  } @else if (catalog.status() === 'ready' && mochila.restored()) {
+    <app-checkout>
+      <div>
+        <app-bag-lines />
+        <a class="more" routerLink="/" fragment="lojinha">
+          <pm-icon name="plus" />Escolher mais um presente
+        </a>
+        <app-upsell-offer />
+      </div>
+    </app-checkout>
+  } @else {
+    <p class="sr-only" role="status">Abrindo a Mochila...</p>
+    <div class="loading" aria-hidden="true">
+      <div class="skeleton h-24"></div>
+      <div class="skeleton h-24"></div>
+    </div>
+  }
+</section>

@@ -1,0 +1,4 @@
+export default {
+  '*.{ts,html,js,mjs}': ['eslint --fix --max-warnings 0 --no-warn-ignored', 'prettier --write'],
+  '*.{css,json,md,yml,yaml}': 'prettier --write',
+};

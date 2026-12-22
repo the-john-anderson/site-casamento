@@ -1,0 +1,167 @@
+:host {
+  display: block;
+}
+
+/* Toldo da loja: listras duras e barra em degraus. */
+.awning {
+  height: 56px;
+  border-top: 6px solid var(--pm-ink);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--pm-sky-3) 0 32px,
+    var(--md-inverse-surface) 32px 64px
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% 38px no-repeat,
+    linear-gradient(90deg, transparent 4px, #000 4px 28px, transparent 28px) 0 38px / 32px 6px
+      repeat-x,
+    linear-gradient(90deg, transparent 8px, #000 8px 24px, transparent 24px) 0 44px / 32px 6px
+      repeat-x;
+}
+
+.shop {
+  padding-block: 2rem 5rem;
+}
+
+.intro {
+  max-width: 40rem;
+}
+
+.intro h2 {
+  margin-bottom: 0.75rem;
+  color: var(--md-primary);
+}
+
+.aisles {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.25rem calc(-1 * clamp(1rem, 4vw, 2.5rem)) 0;
+  padding: 0.375rem clamp(1rem, 4vw, 2.5rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* No celular a fila de seções rola para o lado, para os presentes aparecerem logo. */
+.aisles a {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pm-touch);
+  padding: 0.25rem 1rem;
+  border: 2px solid var(--md-outline-variant);
+  border-radius: var(--shape-chip);
+  font-family: var(--font-display);
+  font-weight: 500;
+  transition:
+    border-radius var(--motion-spatial-fast),
+    background-color var(--motion-effects);
+}
+
+.aisles a:hover {
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-highest);
+}
+
+.aisle {
+  --shelf: var(--pm-sky-2);
+  --sign: var(--md-tertiary);
+  margin-top: 3.5rem;
+  scroll-margin-top: calc(var(--pm-topbar-height) + 1rem);
+}
+
+.aisle[data-category='sala'] {
+  --shelf: #b34f74;
+}
+
+.aisle[data-category='cozinha'] {
+  --shelf: #c9793a;
+  --sign: var(--pm-sky-4);
+}
+
+.aisle[data-category='quarto'] {
+  --shelf: #5f58a8;
+  --sign: #c5bdff;
+}
+
+.aisle[data-category='office'] {
+  --shelf: #2f7280;
+  --sign: #8fdcea;
+}
+
+.aisle[data-category='faxina'] {
+  --shelf: var(--pm-meadow);
+  --sign: var(--md-secondary);
+}
+
+.aisle[data-category='lua-de-mel'] {
+  --shelf: linear-gradient(var(--pm-sky-2) 0 40%, var(--pm-sky-3) 40% 70%, var(--pm-sky-4) 70%);
+  --sign: var(--md-primary);
+}
+
+.sign {
+  margin-bottom: 1.25rem;
+}
+
+.sign h3 {
+  color: var(--sign);
+}
+
+.sign p {
+  margin-top: 0.375rem;
+  color: var(--md-on-surface-variant);
+}
+
+.goods {
+  display: grid;
+  gap: 1rem;
+}
+
+.waiting {
+  margin-top: 2.5rem;
+}
+
+.closed {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+@media (width >= 40rem) {
+  .aisles {
+    flex-wrap: wrap;
+  }
+
+  .goods {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+@media (width >= 64rem) {
+  .aisle {
+    display: grid;
+    grid-template-columns: 15rem 1fr;
+    gap: 2rem;
+    margin-top: 4.5rem;
+  }
+
+  .sign {
+    position: sticky;
+    top: calc(var(--pm-topbar-height) + 1.5rem);
+    align-self: start;
+    margin: 0;
+  }
+
+  .sign h3 {
+    font-size: 1.625rem;
+  }
+
+  .goods {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .goods:has(> :nth-child(2):last-child) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

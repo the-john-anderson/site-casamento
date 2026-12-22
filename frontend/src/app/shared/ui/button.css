@@ -1,0 +1,127 @@
+@layer components {
+  :host {
+    --btn-bg: var(--md-primary);
+    --btn-fg: var(--md-on-primary);
+    --btn-edge: var(--pm-ink);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--pm-touch);
+    min-width: var(--pm-touch);
+    padding: 0.5rem 1.375rem;
+    border: 2px solid var(--btn-edge);
+    border-radius: var(--shape-button);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    box-shadow:
+      inset 0 -4px 0 0 rgb(14 10 34 / 22%),
+      0 4px 0 0 var(--btn-edge);
+    font-family: var(--font-display);
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    touch-action: manipulation;
+    user-select: none;
+    transition:
+      border-radius var(--motion-spatial-fast),
+      background-color var(--motion-effects),
+      filter var(--motion-effects);
+  }
+
+  :host([data-size='lg']) {
+    min-height: 3.5rem;
+    padding: 0.75rem 1.875rem;
+    font-size: 1.3125rem;
+  }
+
+  :host([data-variant='tonal']) {
+    --btn-bg: var(--md-secondary-container);
+    --btn-fg: var(--md-on-secondary-container);
+  }
+
+  :host([data-variant='outlined']) {
+    --btn-bg: transparent;
+    --btn-fg: var(--md-primary);
+    --btn-edge: var(--md-outline);
+    box-shadow: none;
+  }
+
+  :host([data-variant='danger']) {
+    --btn-bg: var(--md-error-container);
+    --btn-fg: var(--md-on-error-container);
+  }
+
+  :host(:hover) {
+    filter: brightness(1.08);
+  }
+
+  :host([data-variant='outlined']:hover) {
+    --btn-bg: var(--md-surface-container-high);
+    filter: none;
+  }
+
+  :host(:active) {
+    border-radius: var(--shape-button-pressed);
+  }
+
+  :host(:focus-visible) {
+    box-shadow: 0 0 0 3px var(--pm-ink);
+  }
+
+  :host(:disabled) {
+    --btn-bg: var(--md-surface-container-high);
+    --btn-fg: var(--md-on-surface-variant);
+    box-shadow: none;
+    cursor: not-allowed;
+    filter: none;
+  }
+
+  .label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .is-loading {
+    opacity: 0;
+  }
+
+  .dots {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .dots i {
+    width: 8px;
+    height: 8px;
+    background: currentcolor;
+    animation: hop 0.9s steps(3) infinite;
+  }
+
+  .dots i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .dots i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  @keyframes hop {
+    0%,
+    60%,
+    100% {
+      transform: none;
+    }
+    30% {
+      transform: translateY(-8px);
+    }
+  }
+}

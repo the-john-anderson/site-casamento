@@ -1,0 +1,78 @@
+/* Só os papéis viram utilitários (bg-primary, text-on-surface...): a paleta padrão do Tailwind sai. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentcolor;
+
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary: var(--md-tertiary);
+  --color-on-tertiary: var(--md-on-tertiary);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-error: var(--md-error);
+  --color-on-error: var(--md-on-error);
+  --color-error-container: var(--md-error-container);
+  --color-on-error-container: var(--md-on-error-container);
+  --color-surface: var(--md-surface);
+  --color-surface-dim: var(--md-surface-dim);
+  --color-surface-bright: var(--md-surface-bright);
+  --color-surface-container-lowest: var(--md-surface-container-lowest);
+  --color-surface-container-low: var(--md-surface-container-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-container-high: var(--md-surface-container-high);
+  --color-surface-container-highest: var(--md-surface-container-highest);
+  --color-on-surface: var(--md-on-surface);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --color-inverse-surface: var(--md-inverse-surface);
+  --color-inverse-on-surface: var(--md-inverse-on-surface);
+  --color-inverse-primary: var(--md-inverse-primary);
+  --color-scrim: var(--md-scrim);
+  --color-ink: var(--pm-ink);
+  --color-sky-1: var(--pm-sky-1);
+  --color-sky-2: var(--pm-sky-2);
+  --color-sky-3: var(--pm-sky-3);
+  --color-sky-4: var(--pm-sky-4);
+  --color-meadow: var(--pm-meadow);
+  --color-meadow-dark: var(--pm-meadow-dark);
+
+  --radius-button: var(--shape-button);
+  --radius-card: var(--shape-card);
+  --radius-chip: var(--shape-chip);
+  --radius-field: var(--shape-field);
+  --radius-dialog: var(--shape-dialog);
+
+  --shadow-e1: var(--elevation-1);
+  --shadow-e2: var(--elevation-2);
+  --shadow-e3: var(--elevation-3);
+  --shadow-e4: var(--elevation-4);
+}
+
+@theme {
+  --font-display: 'Pixelify Sans Variable', ui-monospace, monospace;
+  --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --default-font-family: var(--font-body);
+
+  --text-display: clamp(2.5rem, 1.6rem + 4.4vw, 5rem);
+  --text-display--line-height: 0.98;
+  --text-headline: clamp(1.75rem, 1.35rem + 1.9vw, 2.75rem);
+  --text-headline--line-height: 1.08;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.2;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  --text-label: 1.0625rem;
+  --text-label--line-height: 1.2;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.4;
+}

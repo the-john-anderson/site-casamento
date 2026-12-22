@@ -1,0 +1,63 @@
+<div class="awning" aria-hidden="true"></div>
+<section class="page shop" aria-labelledby="shop-title">
+  <header class="intro">
+    <h2 id="shop-title" pmSpringIn class="text-display">Lojinha</h2>
+    <p class="text-body-lg">
+      Escolha um presente e dê o pedaço que quiser: um botão do sofá, meia air fryer ou o pacote
+      completo. É tudo simbólico, o valor vai direto para John &amp; Laila.
+    </p>
+  </header>
+
+  @switch (store.status()) {
+    @case ('ready') {
+      <nav class="aisles" aria-label="Seções da lojinha">
+        @for (section of store.sections(); track section.category.id) {
+          <a [routerLink]="[]" [fragment]="'secao-' + section.category.id">
+            {{ section.category.name }}
+          </a>
+        }
+      </nav>
+
+      @for (section of store.sections(); track section.category.id) {
+        <section
+          class="aisle"
+          [id]="'secao-' + section.category.id"
+          [attr.data-category]="section.category.id"
+          [attr.aria-labelledby]="'categoria-' + section.category.id"
+        >
+          <div class="sign">
+            <h3 class="text-headline" [id]="'categoria-' + section.category.id">
+              {{ section.category.name }}
+            </h3>
+            <p>{{ section.category.tagline }}</p>
+          </div>
+          <ul pmStaggerList class="goods">
+            @for (item of section.items; track item.id) {
+              <li>
+                <app-item-card [item]="item" (choose)="choose($event)" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+    @case ('error') {
+      <div class="closed">
+        <p class="text-body-lg" role="alert">{{ store.error()?.message }}</p>
+        <button pmButton type="button" variant="tonal" (click)="store.load()">
+          Tentar de novo
+        </button>
+      </div>
+    }
+    @default {
+      <p class="sr-only" role="status">Abrindo a lojinha...</p>
+      <div class="goods waiting" aria-hidden="true">
+        @for (slot of [1, 2, 3]; track slot) {
+          <div class="skeleton h-80"></div>
+        }
+      </div>
+    }
+  }
+</section>
+
+<app-item-dialog [item]="selected()" [(open)]="choosing" (placed)="onPlaced($event)" />

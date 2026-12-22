@@ -1,0 +1,116 @@
+/*
+ * Papéis de cor, forma, elevação e movimento do MD3 Expressive.
+ * Mundo ao entardecer: índigo do céu, ouro de lanterna, verde de campina e amora.
+ * O contraste dos pares X / on-X é verificado em tokens.spec.ts.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Primária: ouro de lanterna */
+  --md-primary: #ffc24b;
+  --md-on-primary: #3a2500;
+  --md-primary-container: #6b4800;
+  --md-on-primary-container: #ffe3ab;
+
+  /* Secundária: verde de campina */
+  --md-secondary: #8fdb7c;
+  --md-on-secondary: #0f3809;
+  --md-secondary-container: #24591f;
+  --md-on-secondary-container: #c9f6b8;
+
+  /* Terciária: amora */
+  --md-tertiary: #ff93b4;
+  --md-on-tertiary: #560f2d;
+  --md-tertiary-container: #8a2650;
+  --md-on-tertiary-container: #ffdae5;
+
+  /* Erro: brasa, distinta da amora */
+  --md-error: #ffb59f;
+  --md-on-error: #5c1603;
+  --md-error-container: #8c2c12;
+  --md-on-error-container: #ffdbd0;
+
+  /* Superfícies: índigo do entardecer */
+  --md-surface: #1c1838;
+  --md-surface-dim: #151130;
+  --md-surface-bright: #413a6e;
+  --md-surface-container-lowest: #120e29;
+  --md-surface-container-low: #231e45;
+  --md-surface-container: #2a2451;
+  --md-surface-container-high: #352e61;
+  --md-surface-container-highest: #413a73;
+  --md-on-surface: #fcf1de;
+  --md-on-surface-variant: #d2c8e8;
+  --md-outline: #a096c6;
+  --md-outline-variant: #574e86;
+
+  /* Superfície inversa: o papel das caixas de texto de RPG */
+  --md-inverse-surface: #fff0cf;
+  --md-inverse-on-surface: #2a1e3d;
+  --md-inverse-primary: #7d5400;
+  --md-scrim: #0b081c;
+
+  /* Tinta: contorno e sombra dura do pixel art */
+  --pm-ink: #0e0a22;
+
+  /* Céu do entardecer, do zênite ao horizonte */
+  --pm-sky-1: #241c4f;
+  --pm-sky-2: #5c3478;
+  --pm-sky-3: #c65a7c;
+  --pm-sky-4: #ffb25c;
+  --pm-meadow: #3f8a45;
+  --pm-meadow-dark: #2a6338;
+
+  /* Formas: raios grandes e assimétricos. `-pressed` é o alvo do morph ao tocar. */
+  --shape-xs: 0.25rem;
+  --shape-sm: 0.5rem;
+  --shape-md: 0.75rem;
+  --shape-lg: 1rem;
+  --shape-xl: 1.75rem;
+  --shape-xxl: 3rem;
+  --shape-full: 62.4375rem;
+  --shape-button: 1.5rem 0.5rem 1.5rem 0.5rem;
+  --shape-button-pressed: 0.5rem 1.5rem 0.5rem 1.5rem;
+  --shape-card: 2.5rem 0.75rem 2.5rem 0.75rem;
+  --shape-card-pressed: 1rem 2rem 1rem 2rem;
+  --shape-chip: 0.875rem 0.375rem 0.875rem 0.375rem;
+  --shape-chip-selected: var(--shape-full);
+  --shape-field: 0.375rem 1.25rem 0.375rem 1.25rem;
+  --shape-dialog: 3rem 1rem 3rem 1rem;
+  --shape-sheet: 2.5rem 1rem 0 0;
+
+  /* Elevação: degraus de tinta, sem desfoque */
+  --elevation-0: none;
+  --elevation-1: 0 2px 0 0 var(--pm-ink);
+  --elevation-2: 0 4px 0 0 var(--pm-ink);
+  --elevation-3: 0 6px 0 0 var(--pm-ink), 0 14px 24px -8px rgb(11 8 28 / 55%);
+  --elevation-4: 0 8px 0 0 var(--pm-ink), 0 24px 40px -12px rgb(11 8 28 / 70%);
+
+  /* Molas do MD3 Expressive para transições CSS. As equivalentes em JS: shared/motion/springs.ts */
+  --motion-spatial-fast: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --motion-spatial: 500ms cubic-bezier(0.38, 1.21, 0.22, 1);
+  --motion-spatial-slow: 650ms cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --motion-effects-fast: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
+  --motion-effects: 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
+
+  /* Camadas. O mudo mora na barra superior e fica sempre acima do overlay. */
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-topbar: 50;
+  --z-toast: 60;
+  --z-skip: 70;
+
+  --pm-topbar-height: 4rem;
+  --pm-touch: 2.75rem;
+  --pm-page: 72rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-spatial-fast: 0ms linear;
+    --motion-spatial: 0ms linear;
+    --motion-spatial-slow: 0ms linear;
+    --motion-effects-fast: 0ms linear;
+    --motion-effects: 0ms linear;
+  }
+}

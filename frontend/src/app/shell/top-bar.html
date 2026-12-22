@@ -1,0 +1,32 @@
+<header>
+  <a class="brand" routerLink="/">
+    <pm-icon name="heart" />
+    <span class="names">John <span class="amp">&amp;</span> Laila</span>
+    <span class="sr-only">, início</span>
+  </a>
+
+  <nav aria-label="Principal">
+    <a class="link" routerLink="/" fragment="lojinha">Lojinha</a>
+    <a class="link" routerLink="/" fragment="mural">Mural</a>
+  </nav>
+
+  <div class="actions">
+    <button
+      pmIconButton
+      type="button"
+      [icon]="audio.muted() ? 'mute' : 'sound'"
+      [attr.aria-pressed]="audio.muted()"
+      (click)="audio.toggleMute()"
+    >
+      Mudo
+    </button>
+    <a class="bag" routerLink="/mochila">
+      <pm-icon name="bag" />
+      <span class="bag-text" aria-hidden="true">Mochila</span>
+      @if (!mochila.isEmpty()) {
+        <span #badge class="badge" aria-hidden="true">{{ mochila.count() }}</span>
+      }
+      <span class="sr-only">{{ bagLabel() }}</span>
+    </a>
+  </div>
+</header>

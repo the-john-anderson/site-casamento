@@ -1,0 +1,11 @@
+.angular/
+coverage/
+dist/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
+public/assets/
+# Mantidos por outros times do repositório.
+nginx/
+Dockerfile

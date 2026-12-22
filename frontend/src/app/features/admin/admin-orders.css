@@ -1,0 +1,184 @@
+h2 {
+  font-size: var(--text-title);
+}
+
+.heading {
+  --icon-size: 1.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+th {
+  font-weight: 500;
+}
+
+.nickname {
+  display: block;
+  font-weight: 700;
+}
+
+.soft {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  font-weight: 700;
+}
+
+.status {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--shape-chip);
+  background: var(--md-surface-container-highest);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status[data-status='paid'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.status[data-status='pending'] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.status[data-status='declined'],
+.status[data-status='refunded'] {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.lines li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-block: 0.375rem;
+  border-bottom: 1px dashed var(--md-outline-variant);
+}
+
+dl {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.875rem;
+}
+
+dt {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  white-space: pre-line;
+}
+
+/* Celular: cada contribuição vira um cartão. */
+@media (width < 56rem) {
+  table,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tbody {
+    margin-top: 0.875rem;
+    padding: 1rem;
+    border: 2px solid var(--md-outline-variant);
+    border-radius: var(--shape-lg);
+    background: var(--md-surface-container-low);
+  }
+
+  .summary td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.5rem;
+    text-align: right;
+  }
+
+  .summary td[data-label]::before {
+    content: attr(data-label);
+    color: var(--md-on-surface-variant);
+    font-weight: 400;
+  }
+
+  .toggle button {
+    width: 100%;
+    margin-top: 0.375rem;
+  }
+
+  .details {
+    margin-top: 0.75rem;
+  }
+}
+
+@media (width >= 56rem) {
+  th,
+  .summary td {
+    padding: 0.75rem 0.5rem;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--md-on-surface-variant);
+    font-size: var(--text-caption);
+  }
+
+  tbody {
+    border-top: 1px solid var(--md-outline-variant);
+  }
+
+  .number,
+  .toggle {
+    text-align: right;
+  }
+
+  .details td {
+    padding: 0.25rem 1rem 1.25rem;
+  }
+
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}

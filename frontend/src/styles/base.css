@@ -1,0 +1,64 @@
+html {
+  scroll-padding-top: calc(var(--pm-topbar-height) + 1rem);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Trava a rolagem com um <dialog> modal aberto ou enquanto existir [data-scroll-lock] na página. */
+html:has(dialog[open]:modal, [data-scroll-lock]) {
+  overflow: hidden;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  overflow-wrap: break-word;
+  /* A ligadura "fi" da fonte pixel parece um "A": "Dados fiscais" vira "Dados Ascais". */
+  font-variant-ligatures: no-common-ligatures;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+button,
+summary,
+[role='button'] {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 3px;
+  /* O halo de tinta mantém o foco visível sobre botões dourados e papel claro. */
+  box-shadow: 0 0 0 3px var(--pm-ink);
+}
+
+main:focus-visible,
+main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+::selection {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

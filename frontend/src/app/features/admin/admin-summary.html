@@ -1,0 +1,81 @@
+@if (state.error(); as error) {
+  <app-admin-problem class="mb-6 block" [error]="error" (retry)="state.load()" />
+}
+@if (state.summary(); as summary) {
+  <section aria-labelledby="totais-titulo">
+    <div class="heading">
+      <h2 id="totais-titulo">Totais</h2>
+      <button
+        pmButton
+        type="button"
+        variant="outlined"
+        [loading]="state.loading()"
+        (click)="state.load()"
+      >
+        <pm-icon name="refresh" /> Atualizar
+      </button>
+    </div>
+    <dl class="tiles">
+      <div class="tile hero">
+        <dt>Total confirmado</dt>
+        <dd>{{ summary.paid_total | brl }}</dd>
+      </div>
+      <div class="tile">
+        <dt>Em presentes</dt>
+        <dd>{{ summary.gifts_total | brl }}</dd>
+      </div>
+      <div class="tile">
+        <dt>Em Recados Imortais</dt>
+        <dd>{{ summary.immortal_total | brl }}</dd>
+      </div>
+      <div class="tile">
+        <dt>Pedidos pagos</dt>
+        <dd>{{ summary.paid_orders }}</dd>
+      </div>
+      <div class="tile">
+        <dt>Aguardando pagamento</dt>
+        <dd>{{ summary.pending_orders }}</dd>
+      </div>
+      <div class="tile">
+        <dt>Estornados</dt>
+        <dd>{{ summary.refunded_orders }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="mt-10" aria-labelledby="itens-titulo">
+    <h2 id="itens-titulo">Por presente</h2>
+    @if (rows().length > 0) {
+      <table>
+        <caption class="sr-only">
+          Total recebido e número de contribuições de cada presente, do maior para o menor
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Presente</th>
+            <th scope="col" class="number">Vezes</th>
+            <th scope="col" class="number">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.item_id) {
+            <tr>
+              <th scope="row">
+                {{ row.name }}
+                <span class="track" aria-hidden="true">
+                  <span class="bar" [style.width.%]="row.share * 100"></span>
+                </span>
+              </th>
+              <td class="number">{{ row.contributions }}</td>
+              <td class="number total">{{ row.total | brl }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="mt-3">Nenhum presente confirmado ainda. O sofá segue imaginário.</p>
+    }
+  </section>
+} @else if (state.loading()) {
+  <p role="status">Contando as moedas...</p>
+}

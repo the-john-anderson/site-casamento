@@ -1,0 +1,61 @@
+<label class="label" [attr.for]="id">
+  {{ label() }}
+  @if (required()) {
+    <span class="required" aria-hidden="true">*</span>
+  }
+</label>
+
+<div class="box" [class.invalid]="hasError()" [class.disabled]="disabled()">
+  @if (prefix()) {
+    <span class="prefix" aria-hidden="true">{{ prefix() }}</span>
+  }
+  @if (multiline()) {
+    <textarea
+      #control
+      [id]="id"
+      [name]="name()"
+      [rows]="rows()"
+      [value]="value()"
+      [disabled]="disabled()"
+      [required]="required()"
+      [attr.placeholder]="placeholder() || null"
+      [attr.autocomplete]="autocomplete()"
+      [attr.aria-invalid]="hasError() || null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="onInput($event)"
+      (blur)="touch.emit()"
+    ></textarea>
+  } @else {
+    <input
+      #control
+      [id]="id"
+      [name]="name()"
+      [type]="type()"
+      [value]="value()"
+      [disabled]="disabled()"
+      [required]="required()"
+      [attr.inputmode]="inputMode()"
+      [attr.placeholder]="placeholder() || null"
+      [attr.autocomplete]="autocomplete()"
+      [attr.aria-invalid]="hasError() || null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="onInput($event)"
+      (blur)="touch.emit()"
+    />
+  }
+</div>
+
+<div class="support">
+  <div class="texts">
+    @if (message(); as text) {
+      <p class="error" [id]="id + '-erro'">{{ text }}</p>
+    }
+    @if (hint()) {
+      <p [id]="id + '-dica'">{{ hint() }}</p>
+    }
+  </div>
+  @if (maxLength(); as max) {
+    <p class="counter" [class.over]="length() > max" aria-hidden="true">{{ length() }}/{{ max }}</p>
+    <p class="sr-only" aria-live="polite">{{ counterMessage() }}</p>
+  }
+</div>

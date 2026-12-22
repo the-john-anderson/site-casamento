@@ -1,0 +1,216 @@
+:host {
+  --thumb: 2.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 7rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: 1.75rem 0.5rem 1.75rem 0.5rem;
+  background: linear-gradient(var(--pm-sky-2) 0 76%, var(--pm-meadow) 76%);
+}
+
+.window pm-sprite {
+  grid-area: 1 / 1;
+}
+
+.ghost {
+  filter: grayscale(1) brightness(0.45);
+}
+
+/* A parte do convidado ganha cor de baixo para cima. */
+.share {
+  clip-path: inset(var(--missing) 0 0 0);
+  transition: clip-path var(--motion-effects-fast);
+}
+
+/* Caixa de fala de RPG com rabicho em degraus. */
+.speech {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 6.25rem;
+  padding: 0.75rem 1rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: 0.5rem 1.5rem 0.5rem 1.5rem;
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.speech::before {
+  position: absolute;
+  top: 50%;
+  left: -11px;
+  width: 11px;
+  height: 16px;
+  margin-top: -8px;
+  background: linear-gradient(to left, var(--md-inverse-surface) 4px, var(--pm-ink) 4px 11px);
+  clip-path: polygon(100% 0, 100% 100%, 50% 100%, 50% 75%, 0 75%, 0 25%, 50% 25%, 50% 0);
+  content: '';
+}
+
+.stamp {
+  justify-self: start;
+  margin-bottom: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+}
+
+:host(.overkill) .window {
+  background: repeating-conic-gradient(
+    from 0deg at 50% 60%,
+    var(--pm-sky-4) 0 15deg,
+    var(--md-primary) 15deg 30deg
+  );
+}
+
+:host(.overkill) .speech {
+  background: var(--md-on-primary-container);
+}
+
+:host(.overkill) .speech::before {
+  background: linear-gradient(to left, var(--md-on-primary-container) 4px, var(--pm-ink) 4px 11px);
+}
+
+.amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.percent {
+  min-width: 4.25rem;
+  margin-top: 1.9rem;
+  color: var(--md-primary);
+  font-size: 1.625rem;
+  font-weight: 800;
+  white-space: nowrap;
+  line-height: 3rem;
+  text-align: right;
+}
+
+.slider {
+  width: 100%;
+  height: 2.75rem;
+  border-radius: var(--shape-sm);
+  background: transparent;
+  cursor: grab;
+  appearance: none;
+  touch-action: pan-y;
+}
+
+.slider:active {
+  cursor: grabbing;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 1.25rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: var(--shape-sm);
+  background: linear-gradient(
+    to right,
+    var(--md-primary) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--share)),
+    var(--md-surface-container-lowest) 0
+  );
+  box-shadow: 0 0 0 2px var(--md-outline-variant);
+}
+
+.slider::-moz-range-track {
+  height: 0.875rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: var(--shape-sm);
+  background: linear-gradient(
+    to right,
+    var(--md-primary) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--share)),
+    var(--md-surface-container-lowest) 0
+  );
+  box-shadow: 0 0 0 2px var(--md-outline-variant);
+}
+
+/* Moeda do slider. */
+.slider::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((0.875rem - var(--thumb)) / 2);
+  border: 3px solid var(--pm-ink);
+  border-radius: 0.875rem 0.375rem 0.875rem 0.375rem;
+  background: linear-gradient(var(--md-on-primary), var(--md-on-primary)) center / 4px 14px
+    no-repeat var(--md-primary);
+  box-shadow:
+    inset 0 0 0 3px var(--md-on-primary-container),
+    0 3px 0 0 var(--pm-ink);
+  transition: border-radius var(--motion-spatial-fast);
+  appearance: none;
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 3px solid var(--pm-ink);
+  border-radius: 0.875rem 0.375rem 0.875rem 0.375rem;
+  background: linear-gradient(var(--md-on-primary), var(--md-on-primary)) center / 4px 14px
+    no-repeat var(--md-primary);
+  box-shadow:
+    inset 0 0 0 3px var(--md-on-primary-container),
+    0 3px 0 0 var(--pm-ink);
+}
+
+.slider:active::-webkit-slider-thumb {
+  border-radius: 50%;
+}
+
+.full {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.full strong {
+  color: var(--md-on-surface);
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.chips button {
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.375rem;
+}
+
+/* O chip escolhido vira pílula, mas aqui ele é quase quadrado e o círculo cortaria o texto. */
+.chips button[aria-pressed='true'] {
+  border-radius: 1.75rem;
+}
+
+.chip-percent {
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+}
+
+@media (width >= 40rem) {
+  :host {
+    gap: 1rem;
+  }
+}

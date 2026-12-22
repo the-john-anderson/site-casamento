@@ -1,0 +1,118 @@
+<section class="hall" aria-labelledby="hall-titulo" [attr.data-still]="still() ? '' : null">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="page">
+    <header class="hall-header">
+      <pm-icon name="crown" />
+      <h2 id="hall-titulo">Hall da Fama</h2>
+      <p>Recados imortais: gravados na pedra, à prova de traça, sogra e atualização de sistema.</p>
+      @if (canPauseShine()) {
+        <button pmButton type="button" variant="outlined" (click)="still.set(!still())">
+          <pm-icon [name]="still() ? 'play' : 'star'" />
+          {{ still() ? 'Ligar o brilho' : 'Pausar o brilho' }}
+        </button>
+      }
+    </header>
+
+    @if (hall().length > 0) {
+      <ul class="hall-grid" data-testid="hall" [pmStaggerList]="feed.version()">
+        @for (entry of shownHall(); track entry.id) {
+          <li [attr.data-tier]="entry.tier"><app-mural-card [entry]="entry" /></li>
+        }
+      </ul>
+      @if (shownHall().length < hall().length) {
+        <p class="center">
+          <button pmButton type="button" variant="tonal" (click)="wholeHall.set(true)">
+            Ver os {{ hall().length }} imortais
+          </button>
+        </p>
+      }
+    } @else {
+      <div class="pedestal">
+        <div class="statue" aria-hidden="true"><pm-icon name="crown" /></div>
+        @if (feed.loaded()) {
+          <p>
+            O pedestal está vago. A gente até lustrou. Quem deixar o primeiro Recado Imortal mora
+            aqui para sempre.
+          </p>
+          <a pmButton routerLink="/" fragment="lojinha">Quero ser imortal</a>
+        } @else if (feed.error()) {
+          <p>As portas do Hall emperraram. Elas abrem assim que o mural voltar.</p>
+        } @else {
+          <p>Lustrando as estátuas...</p>
+        }
+      </div>
+    }
+  </div>
+  <div class="hills" aria-hidden="true"></div>
+</section>
+
+<section class="meadow" aria-labelledby="mural-titulo">
+  <div class="page">
+    <div class="board">
+      <header class="board-header">
+        <div>
+          <h2 id="mural-titulo">Mural de recados</h2>
+          <p>Vale zoeira. A avó também lê.</p>
+        </div>
+        @if (feed.loaded()) {
+          <button
+            pmButton
+            type="button"
+            variant="tonal"
+            [loading]="feed.refreshing()"
+            (click)="refresh()"
+          >
+            <pm-icon name="refresh" /> Atualizar
+          </button>
+        }
+      </header>
+
+      @if (feed.items().length > 0) {
+        <ul class="notes" data-testid="mural" [pmStaggerList]="feed.version()">
+          @for (entry of feed.items(); track entry.id) {
+            <li [class.long]="isLong(entry)"><app-mural-card [entry]="entry" /></li>
+          }
+        </ul>
+      } @else if (feed.loaded()) {
+        <div class="notice">
+          <p class="notice-title">Dá para ouvir o grilo daqui.</p>
+          <p>
+            Ninguém escreveu ainda. O primeiro recado entra para a história, e para o print do grupo
+            da família.
+          </p>
+          <a pmButton routerLink="/" fragment="lojinha">Escolher um presente e escrever</a>
+        </div>
+      } @else if (!feed.error()) {
+        <p class="sr-only" role="status">Lendo os recados...</p>
+        <ul class="notes" aria-hidden="true">
+          @for (placeholder of placeholders; track placeholder) {
+            <li class="skeleton placeholder"></li>
+          }
+        </ul>
+      }
+
+      @if (feed.error(); as error) {
+        <div class="notice" role="alert">
+          <p class="notice-title">O pombo-correio errou o caminho.</p>
+          <p>{{ error.message }}</p>
+        </div>
+      }
+
+      @if (feed.error() || feed.hasMore()) {
+        <p class="center">
+          <button
+            pmButton
+            type="button"
+            [loading]="feed.loadingMore()"
+            (click)="feed.error() ? retry() : loadMore()"
+          >
+            {{ feed.error() ? 'Tentar de novo' : 'Ver mais recados' }}
+          </button>
+        </p>
+      } @else if (feed.items().length > 0) {
+        <p #end class="center end" tabindex="-1">Fim do mural. Você leu tudo, que dedicação!</p>
+      }
+      <p class="sr-only" role="status">{{ announcement() }}</p>
+    </div>
+  </div>
+</section>

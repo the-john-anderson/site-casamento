@@ -1,0 +1,96 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 2.5rem 1rem 1.25rem;
+  border: 4px solid var(--pm-ink);
+  border-radius: 3rem 1rem 3rem 1rem;
+  background:
+    linear-gradient(transparent calc(100% - 28px), var(--pm-meadow) 0),
+    repeating-conic-gradient(
+      from 0deg at 50% 100%,
+      color-mix(in oklab, var(--pm-sky-2), var(--pm-sky-3) 35%) 0 9deg,
+      var(--pm-sky-2) 9deg 18deg
+    );
+  box-shadow: var(--elevation-3);
+}
+
+h1 {
+  font-size: clamp(3rem, 1.4rem + 8.5vw, 6.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+}
+
+h1:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.letters {
+  display: flex;
+  color: var(--md-primary);
+  /* Contorno duro de tinta, como título de jogo. */
+  filter: drop-shadow(4px 0 0 var(--pm-ink)) drop-shadow(-4px 0 0 var(--pm-ink))
+    drop-shadow(0 5px 0 var(--pm-ink)) drop-shadow(0 -4px 0 var(--pm-ink));
+}
+
+.gap {
+  width: 0.35em;
+}
+
+.gifts {
+  display: flex;
+  justify-content: center;
+  min-height: 6rem;
+}
+
+.gifts li {
+  width: 6rem;
+  min-width: 0;
+}
+
+pm-pixel-frame {
+  --frame-padding: 1.25rem;
+}
+
+.lead {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.loot {
+  margin-block: 0.75rem;
+  padding-left: 1.25rem;
+  list-style: square;
+}
+
+.xp p {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (width < 40rem) {
+  .next a {
+    flex: 1 1 100%;
+  }
+}

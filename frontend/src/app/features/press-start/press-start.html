@@ -1,0 +1,32 @@
+@if (state.open()) {
+  <div
+    #overlay
+    class="overlay dusk-sky"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="press-start-title"
+    aria-describedby="press-start-hint"
+    tabindex="-1"
+    data-testid="press-start"
+    [attr.data-scroll-lock]="state.blocking() ? '' : null"
+    animate.leave="lifting"
+  >
+    <i class="stars"></i>
+    <div class="card">
+      <p class="brand">Poké Mart de Casamento</p>
+      <h2 id="press-start-title">
+        <span class="sr-only">John &amp; Laila</span>
+        <pm-couple-names />
+      </h2>
+      <p class="date">29 de Maio de 2027</p>
+      <button pmButton type="button" size="lg" class="start" (click)="start()">
+        <span class="play" aria-hidden="true">▶</span> PRESS START
+      </button>
+      <button pmButton type="button" variant="outlined" class="quiet" (click)="startMuted()">
+        Começar sem som
+      </button>
+      <p id="press-start-hint" class="hint">Toque na tela ou aperte qualquer tecla</p>
+    </div>
+    <app-title-scene />
+  </div>
+}

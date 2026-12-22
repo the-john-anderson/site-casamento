@@ -1,0 +1,96 @@
+<section class="page order" aria-labelledby="order-title">
+  @if (order(); as current) {
+    @if (current.status === 'paid') {
+      <app-level-up [order]="current" [fresh]="fresh()" />
+    } @else if (current.status === 'pending') {
+      <h1 id="order-title" class="text-headline">
+        {{ current.method === 'pix' ? 'Falta só o Pix' : 'Conversando com o seu banco' }}
+      </h1>
+
+      <div class="hp">
+        <p role="status">
+          {{
+            current.method === 'pix'
+              ? 'Esperando o Pix cair...'
+              : 'Esperando o banco confirmar o cartão...'
+          }}
+        </p>
+        <pm-progress label="Esperando o pagamento" />
+        @if (error(); as problem) {
+          <p class="trouble">{{ problem.message }} Seguimos tentando sozinhos.</p>
+        }
+      </div>
+
+      @if (current.pix; as pix) {
+        <app-pix-payment [pix]="pix" [total]="current.total" />
+      } @else if (current.method === 'pix') {
+        <p class="text-body-lg">
+          O QR Code ainda está sendo desenhado pixel por pixel. Ele aparece aqui em instantes.
+        </p>
+      } @else {
+        <p class="text-body-lg">
+          Costuma levar segundos, às vezes alguns minutos. Pode deixar esta tela aberta: ela avisa
+          sozinha. Não precisa pagar de novo.
+        </p>
+      }
+
+      @if (catalog.sandbox()) {
+        <div class="sandbox">
+          <p>Ambiente de teste: nenhum dinheiro de verdade passa por aqui.</p>
+          <button
+            pmButton
+            type="button"
+            variant="tonal"
+            [loading]="simulating()"
+            (click)="simulate(current.id)"
+          >
+            Simular pagamento
+          </button>
+          @if (simulateError(); as message) {
+            <p role="alert">{{ message }}</p>
+          }
+        </div>
+      }
+
+      <details>
+        <summary>Ver o pedido ({{ current.total | brl }})</summary>
+        <ul>
+          @for (line of current.lines; track line.item_id) {
+            <li>
+              <span>{{ line.name }}</span><span>{{ line.amount | brl }}</span>
+            </li>
+          }
+          @if (current.immortal_total > 0) {
+            <li>
+              <span>Recado imortal</span><span>{{ current.immortal_total | brl }}</span>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+
+  @if (ending(); as end) {
+    <pm-pixel-frame class="ending">
+      <pm-icon [name]="end.icon" />
+      <h1 id="order-title" class="text-headline">{{ end.title }}</h1>
+      <p class="text-body-lg" role="status">{{ end.text }}</p>
+      @if (end.retry) {
+        <a pmButton size="lg" routerLink="/mochila">Voltar à Mochila</a>
+      } @else {
+        <a pmButton size="lg" routerLink="/" fragment="lojinha">Ir para a lojinha</a>
+      }
+    </pm-pixel-frame>
+  } @else if (!order()) {
+    <h1 id="order-title" class="text-headline">Seu pedido</h1>
+    @if (closed()) {
+      <p class="text-body-lg" role="alert">{{ error()?.message }}</p>
+      <button pmButton type="button" variant="tonal" (click)="retry()">Tentar de novo</button>
+    } @else {
+      <pm-progress label="Buscando o pedido" />
+      @if (error(); as problem) {
+        <p class="trouble" role="status">{{ problem.message }} Seguimos tentando sozinhos.</p>
+      }
+    }
+  }
+</section>

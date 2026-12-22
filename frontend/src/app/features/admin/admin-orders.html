@@ -1,0 +1,117 @@
+<section aria-labelledby="contribuicoes-titulo">
+  <div class="heading">
+    <h2 id="contribuicoes-titulo">Contribuições</h2>
+    @if (orders.loaded()) {
+      <button
+        pmButton
+        type="button"
+        variant="outlined"
+        [loading]="orders.refreshing()"
+        (click)="orders.refresh()"
+      >
+        <pm-icon name="refresh" /> Atualizar
+      </button>
+    }
+  </div>
+
+  @if (orders.items().length > 0) {
+    <!-- Papéis explícitos: no celular o CSS troca o display e a tabela perderia a semântica. -->
+    <table role="table" aria-labelledby="contribuicoes-titulo">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">Quem</th>
+          <th role="columnheader" scope="col">Quando</th>
+          <th role="columnheader" scope="col">Situação</th>
+          <th role="columnheader" scope="col">Pagamento</th>
+          <th role="columnheader" scope="col" class="number">Total</th>
+          <th role="columnheader" scope="col"><span class="sr-only">Detalhes</span></th>
+        </tr>
+      </thead>
+      @for (order of orders.items(); track order.id) {
+        @let open = expanded().has(order.id);
+        <tbody role="rowgroup">
+          <tr role="row" class="summary">
+            <th role="rowheader" scope="row">
+              <span class="nickname" dir="auto">{{ order.nickname }}</span>
+              <span class="soft" dir="auto">{{ order.payer_name }}</span>
+            </th>
+            <td role="cell" data-label="Quando">{{ order.created_at | fullDate: 'short' }}</td>
+            <td role="cell" data-label="Situação">
+              <span class="status" [attr.data-status]="order.status">{{
+                statusLabels[order.status]
+              }}</span>
+            </td>
+            <td role="cell" data-label="Pagamento">{{ methodLabel(order) }}</td>
+            <td role="cell" data-label="Total" class="number total">{{ order.total | brl }}</td>
+            <td role="cell" class="toggle">
+              <button
+                pmButton
+                type="button"
+                variant="outlined"
+                [attr.aria-expanded]="open"
+                [attr.aria-controls]="open ? 'detalhes-' + order.id : null"
+                (click)="toggle(order.id)"
+              >
+                {{ open ? 'Fechar' : 'Detalhes' }}
+                <span class="sr-only"> do pedido de {{ order.nickname }}</span>
+              </button>
+            </td>
+          </tr>
+          @if (open) {
+            <tr role="row" class="details" [id]="'detalhes-' + order.id">
+              <td role="cell" colspan="6">
+                <ul class="lines">
+                  @for (line of order.lines; track line.item_id) {
+                    <li>
+                      <span>{{ line.name }}</span>
+                      <span class="number"
+                        >{{ line.amount | brl }}
+                        <span class="soft">({{ percent(line.percent) }})</span></span
+                      >
+                    </li>
+                  }
+                </ul>
+                <dl>
+                  <div>
+                    <dt>E-mail</dt>
+                    <dd>{{ order.payer_email }}</dd>
+                  </div>
+                  <div>
+                    <dt>Pago em</dt>
+                    <dd>
+                      {{ order.paid_at ? (order.paid_at | fullDate: 'short') : 'Ainda não' }}
+                    </dd>
+                  </div>
+                  <div class="wide">
+                    <dt>{{ tierLabels[order.immortal_tier] }}</dt>
+                    <dd class="message" dir="auto">{{ order.message ?? 'Sem recado' }}</dd>
+                  </div>
+                </dl>
+              </td>
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+  } @else if (orders.loaded()) {
+    <p class="mt-4">Nenhuma contribuição ainda. Hora de mandar o link no grupo da família.</p>
+  } @else if (!orders.error()) {
+    <p class="mt-4" role="status">Abrindo o livro-caixa...</p>
+  }
+
+  @if (orders.error(); as error) {
+    <app-admin-problem class="mt-6 block" [error]="error" (retry)="orders.retry()" />
+  } @else if (orders.hasMore()) {
+    <p class="mt-6 text-center">
+      <button
+        pmButton
+        type="button"
+        variant="tonal"
+        [loading]="orders.loadingMore()"
+        (click)="orders.loadMore()"
+      >
+        Carregar mais contribuições
+      </button>
+    </p>
+  }
+</section>

@@ -1,0 +1,79 @@
+<section #track class="track" aria-labelledby="scroll-world-title">
+  <a
+    #skip
+    pmButton
+    class="skip"
+    variant="tonal"
+    href="/#lojinha"
+    data-testid="skip-to-shop"
+    (click)="goToShop($event)"
+    >Pular para a lojinha</a
+  >
+
+  <div #stage class="stage" data-act="0">
+    <canvas #canvas aria-hidden="true"></canvas>
+
+    @for (act of acts; track act.tag; let i = $index) {
+      <div class="act">
+        <picture>
+          <source [media]="stillMedia" [attr.srcset]="act.still" />
+          <img
+            [src]="act.cover"
+            [alt]="act.alt"
+            [width]="size.width"
+            [height]="size.height"
+            [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+            [attr.fetchpriority]="i === 0 ? 'high' : null"
+            decoding="async"
+          />
+        </picture>
+        <div class="caption" [attr.data-caption]="i">
+          <pm-pixel-frame tone="paper">
+            <p class="tag">{{ act.tag }}</p>
+            <h2>{{ act.title }}</h2>
+            <p>{{ act.text }}</p>
+            @if (i === 0) {
+              <p class="hint" aria-hidden="true"><span class="caret"></span>Role para continuar</p>
+            }
+          </pm-pixel-frame>
+        </div>
+      </div>
+    }
+
+    <div class="act">
+      <picture class="cover">
+        <img
+          [src]="altar"
+          alt="Os dois bonequinhos no altar florido, com pétalas caindo ao anoitecer"
+          [width]="size.width"
+          [height]="size.height"
+          loading="lazy"
+          decoding="async"
+        />
+      </picture>
+      <div class="caption finale" data-caption="2" (focusin)="revealFinale()">
+        <h1 id="scroll-world-title">
+          <span class="sr-only">John &amp; Laila • 29 de Maio de 2027</span>
+          <pm-couple-names />
+          <span class="date" aria-hidden="true"
+            ><pm-icon name="heart" />29 de Maio de 2027<pm-icon name="heart"
+          /></span>
+        </h1>
+        <p class="lead">No caminho do altar, tem uma lojinha</p>
+        <a pmButton size="lg" href="/#lojinha" data-testid="enter-shop" (click)="goToShop($event)"
+          >Entrar na lojinha<pm-icon class="down" name="arrow-right"
+        /></a>
+      </div>
+    </div>
+
+    <div class="hud" aria-hidden="true">
+      @for (heart of [0, 1, 2]; track heart) {
+        <span #heart class="heart">
+          <pm-icon name="heart" />
+          <pm-icon class="full" name="heart" />
+        </span>
+      }
+    </div>
+  </div>
+</section>
+<div class="meadow-edge" aria-hidden="true"></div>

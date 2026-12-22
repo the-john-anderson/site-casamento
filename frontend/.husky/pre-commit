@@ -1,0 +1,17 @@
+# Entrada única dos hooks: husky ocupa o core.hooksPath, então o framework pre-commit
+# (Python + repositório) é chamado daqui em vez de `pre-commit install`.
+staged_frontend=$(git diff --cached --name-only --diff-filter=ACMR -- frontend/)
+
+if [ -n "$staged_frontend" ]; then
+  (
+    cd frontend
+    npx --no-install lint-staged
+    npm run --silent typecheck
+  )
+fi
+
+if ! command -v uvx >/dev/null 2>&1; then
+  echo "pre-commit: instale o uv (https://docs.astral.sh/uv/) para rodar os hooks do repositório." >&2
+  exit 1
+fi
+uvx pre-commit run

@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+/* O QR precisa de fundo branco e margem de silêncio para o app do banco ler. */
+.qr {
+  justify-self: center;
+  padding: 1rem;
+  border: 4px solid var(--pm-ink);
+  border-radius: 2rem 0.5rem 2rem 0.5rem;
+  background: #fff;
+  box-shadow: 0 0 0 4px var(--md-primary);
+}
+
+.qr img {
+  display: block;
+  width: 14.5rem;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.how {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.value {
+  color: var(--md-primary);
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.late {
+  color: var(--md-error);
+}
+
+ol {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+label {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.875rem;
+  border: 2px solid var(--md-outline);
+  border-radius: var(--shape-field);
+  background: var(--md-surface-container-lowest);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+.help {
+  min-height: 1.5rem;
+  color: var(--md-on-surface-variant);
+}
+
+@media (width >= 48rem) {
+  :host {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 2.5rem;
+  }
+}

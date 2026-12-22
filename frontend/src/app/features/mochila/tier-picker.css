@@ -1,0 +1,166 @@
+:host {
+  display: block;
+}
+
+legend {
+  margin-bottom: 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.options {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.option {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 3px solid var(--md-outline-variant);
+  border-radius: 0.5rem 1.5rem 0.5rem 1.5rem;
+  background: var(--md-surface-container-low);
+  cursor: pointer;
+  transition:
+    border-radius var(--motion-spatial),
+    background-color var(--motion-effects);
+}
+
+.option:hover {
+  background: var(--md-surface-container-high);
+}
+
+.option:has(:checked) {
+  border-color: var(--md-primary);
+  border-radius: 1.5rem 0.5rem 1.5rem 0.5rem;
+  background: var(--md-surface-container-high);
+}
+
+.option:has(:focus-visible) {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 3px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+/* Marca de escolhido que não depende só de cor. */
+.name::before {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 0.5rem;
+  border: 3px solid var(--md-outline);
+  vertical-align: -1px;
+  content: '';
+}
+
+.option:has(:checked) .name::before {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+  box-shadow: inset 0 0 0 2px var(--pm-ink);
+}
+
+.price {
+  flex-shrink: 0;
+  color: var(--md-primary);
+  /* Na fonte pixel o 5 parece 8. */
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.about {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+.note {
+  --edge: var(--md-outline-variant);
+  display: block;
+  padding: 4px;
+  border: 2px solid var(--pm-ink);
+  border-radius: 0.375rem;
+  background: var(--edge);
+}
+
+.sheet {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--md-surface-container-lowest);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+}
+
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-tier='gold'] .note {
+  --edge: repeating-linear-gradient(
+    90deg,
+    var(--md-primary) 0 12px,
+    var(--md-on-primary-container) 12px 16px
+  );
+}
+
+[data-tier='gold'] .sheet {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+/* Holográfico: faixas duras que andam em passos, como paleta girando no 16-bit. */
+[data-tier='legendary'] .note {
+  background: linear-gradient(
+      115deg,
+      var(--md-tertiary) 0 16.6%,
+      var(--md-primary) 0 33.3%,
+      var(--md-secondary) 0 50%,
+      #8fdcea 0 66.6%,
+      #c5bdff 0 83.3%,
+      var(--md-tertiary) 0
+    )
+    0 0 / 200% 100%;
+}
+
+[data-tier='legendary'] .sheet {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+/* Brilha só na interação e por menos de 5 s: nada fica piscando sem parar ao lado do formulário. */
+[data-tier='legendary']:hover .note,
+[data-tier='legendary']:has(:checked) .note {
+  animation: shine 2.4s steps(12) 2;
+}
+
+@keyframes shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (width >= 48rem) {
+  .options {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .head {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 3.75rem;
+  }
+}

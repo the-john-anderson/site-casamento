@@ -1,0 +1,71 @@
+<div #stage class="stage">
+  <div class="window">
+    <pm-sprite class="ghost" [file]="item().sprite" [size]="96" />
+    <pm-sprite
+      class="share"
+      [style.--missing.%]="100 - state().sliderValue()"
+      [file]="item().sprite"
+      [size]="96"
+    />
+    <pm-pixel-burst />
+  </div>
+  <div #caption class="speech">
+    @if (state().overkill()) {
+      <strong class="stamp">Conquista secreta!</strong>
+    }
+    <p data-testid="caption">{{ state().caption() }}</p>
+  </div>
+</div>
+
+<div class="amount">
+  <pm-text-field
+    label="Quanto você quer dar?"
+    prefix="R$"
+    inputMode="decimal"
+    data-testid="amount-field"
+    [value]="state().text()"
+    [error]="state().error()"
+    (valueChange)="state().type($event)"
+    (touch)="commitText()"
+  />
+  <p class="percent" aria-hidden="true">
+    @if (state().overkill()) {
+      &gt;100%
+    } @else {
+      {{ state().percent() }}%
+    }
+  </p>
+</div>
+
+<input
+  class="slider"
+  type="range"
+  min="1"
+  max="100"
+  step="1"
+  aria-label="Parte do presente"
+  [value]="state().sliderValue()"
+  [attr.aria-valuetext]="state().description()"
+  [style.--share]="(state().sliderValue() - 1) / 99"
+  (input)="slide($event)"
+/>
+
+<p class="full">
+  O presente inteiro custa <strong>{{ item().price | brl }}</strong>
+</p>
+
+<div class="chips" role="group" aria-label="Sugestões de valor">
+  @for (chip of chips(); track chip.id) {
+    <button
+      pmChip
+      type="button"
+      [selected]="state().isAtPercent(chip.percent)"
+      (click)="choose(chip)"
+    >
+      <span>{{ chip.label }}</span>
+      <span class="chip-percent">{{ chip.percent }}%</span>
+    </button>
+  }
+</div>
+
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
