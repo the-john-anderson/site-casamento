@@ -7,7 +7,7 @@
 ## 1. Visão Geral do Produto e Regras de Negócio
 
 - **Objetivo:** Site de lista de presentes simbólicos de casamento + mural público de recados para **John & Laila (29 de Maio de 2027)**. Sem RSVP e sem senha de acesso.
-- **Direção de Arte:** **Pixel Art 16-bit** (mundo RPG clássico estilo Pokémon/Zelda) emoldurada por interface **Material Design 3 Expressive** (tokens CSS/Tailwind, formas expressivas, tipografia vibrante e física de mola com **Anime.js v4**).
+- **Direção de Arte:** **Pixel Art 16-bit** (mundo RPG clássico estilo Pokémon/Zelda) emoldurada por interface **Material Design 3 Expressive** (tokens CSS/Tailwind, formas expressivas, tipografia vibrante e física de mola com **Anime.js v5**).
 - **Tom de Voz:** Abertura fofa em 3 atos → Lojinha **100% humorística e irreverente**.
 - **Tela Inicial ("Press Start"):** Overlay de 1 toque (`▶ PRESS START`) que desbloqueia o áudio (Web Audio API + trilha chiptune em loop) e inicia a experiência.
 - **Hero Cinematográfico (`scroll-world`):**
@@ -57,7 +57,7 @@
 | :--- | :--- |
 | **Backend** | Python **3.15** (`uv`), **FastAPI**, **Pydantic v2**, `pydantic-settings`, `structlog`, `httpx`, `aiosqlite` |
 | **Banco de Dados** | **SQLite** em modo `WAL` + script/container de backup diário automático (`sqlite3 .backup`) |
-| **Frontend** | **Angular 22** (Standalone, Signals, Zoneless, Prerender/SSR p/ Open Graph), TypeScript estrito, Tailwind/Tokens CSS **MD3 Expressive**, **Anime.js v4** |
+| **Frontend** | **Angular 22** (Standalone, Signals, Zoneless, Prerender/SSR p/ Open Graph), TypeScript estrito, Tailwind/Tokens CSS **MD3 Expressive**, **Anime.js v5** |
 | **Pagamentos & E-mail** | `PaymentGateway` (`MockPaymentGateway` + `AsaasPaymentGateway`) e `EmailService` (`MockEmailService` + `ResendEmailService`) |
 | **Empacotamento** | **Docker** e **Docker Compose** (multi-stage, usuário não-root, imagens pinadas) |
 | **Hospedagem & Borda** | **Microsoft Azure for Students** (Brazil South) + Domínio grátis 1 ano (GitHub Student Pack) + **Cloudflare** (DNS, CDN/Cache WebP, Tunnel, Zero Trust Access) |
@@ -127,7 +127,7 @@
     └── src/app/
         ├── core/                   # audio/ (Web Audio API + BGM), api/, state/ (Signals)
         ├── features/               # press-start/, scroll-world/, shop/, mochila/, mural/, admin/
-        └── shared/                 # Componentes MD3 Expressive + diretivas Anime.js v4
+        └── shared/                 # Componentes MD3 Expressive + diretivas Anime.js v5
 ```
 
 ---
@@ -170,7 +170,7 @@
 - **`tsconfig.json`:** `"strict": true` e `"angularCompilerOptions": { "strictTemplates": true }`, validando tipos com `tsc --noEmit` e templates com `ng build`.
 - **ESLint + Prettier:** `typescript-eslint`, `@angular-eslint` e `@angular-eslint/template/accessibility`.
 - **Engine `scroll-world`:** `requestAnimationFrame` + `<canvas>` com *lerp* fora do change detection do Angular, carregamento progressivo de WebP e respeito a `prefers-reduced-motion`.
-- **MD3 Expressive + Anime.js v4:** tokens CSS/Tailwind expressivos + física de mola (*spring*) nos cards, slider, Mochila e Hall da Fama.
+- **MD3 Expressive + Anime.js v5:** tokens CSS/Tailwind expressivos + física de mola (*spring*) nos cards, slider, Mochila e Hall da Fama.
 
 ---
 
