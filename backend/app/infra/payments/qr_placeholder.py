@@ -15,11 +15,12 @@ _PNG_SIGNATURE: Final = b"\x89PNG\r\n\x1a\n"
 
 def placeholder_qr_base64(seed: str) -> str:
     bits = _seed_bits(seed)
-    size = (_MODULES + 2 * _QUIET_ZONE) * _SCALE
+    side = range(-_QUIET_ZONE, _MODULES + _QUIET_ZONE)
+    size = len(side) * _SCALE
     rows = bytearray()
-    for y in range(size):
-        row = [_is_dark(x // _SCALE - _QUIET_ZONE, y // _SCALE - _QUIET_ZONE, bits) for x in range(size)]
-        rows += b"\x00" + bytes(0 if dark else 255 for dark in row)
+    for y in side:
+        row = b"".join((b"\x00" if _is_dark(x, y, bits) else b"\xff") * _SCALE for x in side)
+        rows += (b"\x00" + row) * _SCALE
     header = struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)
     chunks = _chunk(b"IHDR", header) + _chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + _chunk(b"IEND", b"")
     return base64.b64encode(_PNG_SIGNATURE + chunks).decode()

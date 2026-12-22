@@ -30,6 +30,8 @@ _BACKEND_DIR: Final = Path(__file__).resolve().parents[2]
 _MIN_SECRET_LENGTH: Final = 32
 _MIN_API_KEY_LENGTH: Final = 16
 _FULL_PERCENT: Final = 100
+# A maior faixa privada é a fc00::/7; uma ainda mais larga só pode ser engano, como 0.0.0.0/1 com 128.0.0.0/1.
+_WIDEST_PROXY_PREFIX: Final = 7
 
 type Network = IPv4Network | IPv6Network
 
@@ -184,7 +186,7 @@ class Settings(BaseSettings):
             (not self.asaas_base_url.startswith("https://"), "ASAAS_BASE_URL precisa ser https em produção"),
             ("asaas_base_url" not in given, "ASAAS_BASE_URL é obrigatório em produção: o padrão é o sandbox"),
             (
-                any(network.prefixlen == 0 for network in self.trusted_proxies),
+                any(network.prefixlen < _WIDEST_PROXY_PREFIX for network in self.trusted_proxies),
                 "TRUSTED_PROXIES não pode confiar em qualquer origem em produção",
             ),
             (not self.couple_emails, "COUPLE_EMAILS é obrigatório em produção"),

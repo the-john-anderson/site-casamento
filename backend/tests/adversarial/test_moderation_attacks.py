@@ -104,9 +104,13 @@ def test_links_are_found_anywhere_in_the_text(before: list[str], after: list[str
         "golpe.c0m",
         "golpe-ponto-com",
         "golpe_ponto_com",
-        *(f"golpe{dot}com" for dot in "\u06d4\u0701\u2027\u2219\u22c5\ua4f8"),
+        *(f"golpe{dot}com" for dot in "\u06d4\u0701\u2027\u2219\u22c5\ua4f8\u02d9\u1427\u16eb\u30fb\uff65"),
         "golpe.\u1d04\u1d0f\u1d0d",
         "golpe.c\u0585m",
+        "linktr.ee",
+        "golpe.ink",
+        "golpe.vc",
+        "golpe.vc/pix",
     ],
 )
 def test_known_disguises_are_refused(text: str) -> None:
@@ -115,7 +119,16 @@ def test_known_disguises_are_refused(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["Felicidades.Com amor", "Que festa linda.Com carinho, tia", "bolo no ponto com farofa", "nota 10.0"]
+    "text",
+    [
+        "Felicidades.Com amor",
+        "Que festa linda.Com carinho, tia",
+        "bolo no ponto com farofa",
+        "nota 10.0",
+        "te amo.só",
+        "parabéns.vc merece",
+        "paz • amor • com carinho",
+    ],
 )
 def test_missing_spaces_are_not_links(text: str) -> None:
     assert clean_message(text, max_length=MAX) == text

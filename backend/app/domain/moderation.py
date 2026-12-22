@@ -36,6 +36,11 @@ _LOOKALIKES: Final = {
     "\u2219": ".",
     "\u22c5": ".",
     "\ua4f8": ".",
+    "\u02d9": ".",
+    "\u1427": ".",
+    "\u16eb": ".",
+    "\u30fb": ".",
+    "\uff65": ".",
     "\u0585": "o",
     "\u1d04": "c",
     "\u1d0f": "o",
@@ -65,10 +70,11 @@ _BRACKETED_DOT: Final = re.compile(r"\s*[\[({]\s*(?:\.|ponto|dot)\s*[\])}]\s*", 
 # TLDs que não são palavras em português: "algo.net" é sempre um link.
 _TLDS: Final = (
     r"c[o0]m|net|org|br|io|app|dev|xyz|online|shop|store|info|click|biz|club|site|gg|ly|tv|cc|ru|cn|tk|ml|ga|cf|"
-    r"uk|us|pt|fr|gov|edu|vip|bet|link|page|web|blog|cloud|tech|bio|wiki|zip|mov|live|email|digital|wtf"
+    r"uk|us|pt|fr|gov|edu|vip|bet|link|page|web|blog|cloud|tech|bio|wiki|zip|mov|live|email|digital|wtf|"
+    r"ee|ink"
 )
 # Estes também começam frase ("te amo.me liga"), então só contam no fim do trecho ou antes de um caminho.
-_WORD_TLDS: Final = r"me|eu|es|ai|pro|top|fun|art|co|to|be|so|la|space|world|life"
+_WORD_TLDS: Final = r"me|eu|es|ai|pro|top|fun|art|co|to|be|so|la|vc|space|world|life"
 _LABEL_END: Final = r"(?<=[^\W_])"
 _END: Final = r"(?=\s*(?:$|[/:?#,;!)\]}\"']|\.(?:\s|$|br\b)))"
 

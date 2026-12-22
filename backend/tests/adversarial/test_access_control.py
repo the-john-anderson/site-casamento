@@ -26,10 +26,14 @@ def _shape(response: httpx.Response) -> dict[str, object]:
     return {name: value for name, value in as_object(response).items() if name not in _VOLATILE}
 
 
-async def test_orders_are_isolated_from_each_other(client: httpx.AsyncClient) -> None:
+@pytest.mark.parametrize("suffix", ["", "/events"])
+async def test_orders_are_isolated_from_each_other(client: httpx.AsyncClient, world: World, suffix: str) -> None:
     mine, theirs = await submit(client), await submit(client)
     client.cookies.clear()
-    path = f"/api/orders/{order_id_of(mine)}"
+    # Com o pedido pago, o SSE de quem tem a credencial termina sozinho.
+    assert await world.payment_events.handle(PaymentEventFactory.build(order_id=order_id_of(mine)))
+    path = f"/api/orders/{order_id_of(mine)}{suffix}"
+    missing = f"/api/orders/{uuid7()}{suffix}"
     refused = [
         await client.get(path),
         await client.get(path, headers={"Cookie": f"order_token={order_token_of(theirs)}"}),
@@ -39,8 +43,8 @@ async def test_orders_are_isolated_from_each_other(client: httpx.AsyncClient) ->
         await client.get(path, headers={"Cookie": f"ORDER_TOKEN={order_token_of(mine)}"}),
         await client.get(path, params={"order_token": order_token_of(mine)}),
         await client.get(path, headers={"order-token": order_token_of(mine)}),
-        await client.get(f"/api/orders/{uuid7()}", headers={"Cookie": f"order_token={order_token_of(mine)}"}),
-        await client.get(f"/api/orders/{uuid7()}"),
+        await client.get(missing, headers={"Cookie": f"order_token={order_token_of(mine)}"}),
+        await client.get(missing),
     ]
     for response in refused:
         _ = assert_problem(response, 404, "not-found")
@@ -48,6 +52,7 @@ async def test_orders_are_isolated_from_each_other(client: httpx.AsyncClient) ->
     assert all(_shape(response) == _shape(refused[0]) for response in refused)
     own = await client.get(path, headers={"Cookie": f"order_token={order_token_of(mine)}"})
     assert own.status_code == 200
+    assert '"status":"paid"' in own.text
 
 
 async def test_the_token_hash_is_not_a_credential(client: httpx.AsyncClient, world: World) -> None:

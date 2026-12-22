@@ -18,7 +18,7 @@ from tests.factories import card_payment, pix_payload
 from tests.live_server import live_server
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterable, Mapping, MutableMapping
+    from collections.abc import Generator, Iterable, Mapping
 
     from hypothesis.strategies import SearchStrategy
 
@@ -48,16 +48,22 @@ class Answer(Protocol):
 
 class Case(Protocol):
     path: str
-    headers: MutableMapping[str, str]
-    body: object
 
     def call_and_validate(self, *, headers: dict[str, str], timeout: int) -> Answer: ...
 
 
+class CaseMaker(Protocol):
+    def __call__(self, *, headers: dict[str, str], body: object, media_type: str) -> Case: ...
+
+
+type GeneratedCase = Case
+
+
 class Operation(Protocol):
     label: str
+    Case: CaseMaker
 
-    def as_strategy(self, generation_mode: GenerationMode) -> SearchStrategy[Case]: ...
+    def as_strategy(self, generation_mode: GenerationMode) -> SearchStrategy[GeneratedCase]: ...
 
 
 class Loaded(Protocol):
@@ -114,15 +120,14 @@ def test_valid_requests(operations: dict[str, Operation], label: str) -> None:
 
 
 def test_accepted_orders_answer_as_published(operations: dict[str, Operation]) -> None:
-    orders = operations[PLACE_ORDER].as_strategy(generation_mode=GenerationMode.POSITIVE)
+    make_case = operations[PLACE_ORDER].Case
 
-    @given(case=orders, amount=AMOUNTS, payment=st.sampled_from(PAYMENTS), tier=st.sampled_from(ImmortalTier))
-    def buy(case: Case, amount: str, payment: object, tier: ImmortalTier) -> None:
+    @given(amount=AMOUNTS, payment=st.sampled_from(PAYMENTS), tier=st.sampled_from(ImmortalTier))
+    def buy(amount: str, payment: object, tier: ImmortalTier) -> None:
         lines = [{"item_id": "sofa-soneca", "amount": amount}]
-        # O Hypothesis repete chaves, e repetir a chave com outro pedido é um 409 correto.
-        case.headers["Idempotency-Key"] = str(uuid4())
-        case.body = pix_payload(lines=lines, payment=payment, immortal_tier=tier)
-        assert _send(case) == 201
+        body = pix_payload(lines=lines, payment=payment, immortal_tier=tier)
+        headers = {"Idempotency-Key": str(uuid4())}
+        assert _send(make_case(headers=headers, body=body, media_type="application/json")) == 201
 
     buy()
 

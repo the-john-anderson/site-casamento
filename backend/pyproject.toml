@@ -208,7 +208,10 @@ addopts = [
     "--strict-markers",
     "--strict-config",
     "-ra",
-    "--numprocesses=4",
+    "--numprocesses=auto",
+    "--maxprocesses=6",
+    # Quem termina antes pega testes de quem ficou com os demorados.
+    "--dist=worksteal",
     "--cov=app",
     "--cov-branch",
     "--cov-report=term-missing:skip-covered",
@@ -218,8 +221,9 @@ strict = true
 filterwarnings = ["error"]
 timeout = 60
 
-# `uv run mutmut run` altera uma expressão por vez em app/domain e confere se algum teste percebe.
-# `uv run mutmut results` lista o que passou despercebido.
+# Teste de mutação, à mão e em menos de um minuto: altera uma expressão por vez em app/domain e confere se algum teste
+# percebe. `uv run mutmut run --max-children 6`, depois `uv run mutmut results` (o que passou) e `uv run mutmut show ID`.
+# Oito mudanças passam: sete não alteram o resultado e uma só recusaria texto que começa com dois acentos soltos.
 [tool.mutmut]
 source_paths = ["app"]
 only_mutate = ["app/domain/*"]

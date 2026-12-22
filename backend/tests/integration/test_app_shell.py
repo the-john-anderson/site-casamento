@@ -1,18 +1,19 @@
 import asyncio
 from typing import TYPE_CHECKING
 
+import httpx
 import pytest
 from pydantic import TypeAdapter
 
 from app.application.keyed_lock import KeyedLock
 from app.domain.errors import StorageError
 from app.infra.db.database import Database
+from tests.conftest import build_world
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import httpx
-
+    from app.domain.models import Catalog
     from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -56,8 +57,11 @@ async def test_internal_errors_reveal_nothing(client: httpx.AsyncClient, world: 
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
-async def test_openapi_describes_the_order_body(client: httpx.AsyncClient) -> None:
-    document = await client.get("/api/openapi.json")
+async def test_openapi_describes_the_order_body(database: Database, catalog: Catalog, world: World) -> None:
+    documented = build_world(database, catalog, world.gateway, docs_enabled=True)
+    transport = httpx.ASGITransport(app=documented.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        document = await client.get("/api/openapi.json")
     assert '"$ref":"#/components/schemas/PlaceOrder"' in document.text
     assert "$defs" not in document.text
     for name in ("LineInput", "CardPayment", "HideEntry"):

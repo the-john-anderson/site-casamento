@@ -72,6 +72,8 @@ def test_production_accepts_a_complete_configuration() -> None:
         {"payment_max_installments": 22},
         {"trusted_proxies": "0.0.0.0/0"},
         {"trusted_proxies": "10.0.0.0/8, ::/0"},
+        {"trusted_proxies": "0.0.0.0/1, 128.0.0.0/1"},
+        {"trusted_proxies": "2000::/3"},
         {"trusted_proxies": "qualquer"},
         {"cf_access_team_domain": "https://noivos.cloudflareaccess.com.golpe.example"},
         {"cf_access_team_domain": "http://noivos.cloudflareaccess.com"},

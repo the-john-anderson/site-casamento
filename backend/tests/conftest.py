@@ -123,7 +123,10 @@ def world(database: Database, catalog: Catalog, capabilities: PaymentCapabilitie
     return build_world(database, catalog, MockPaymentGateway(capabilities))
 
 
-def build_world(database: Database, catalog: Catalog, gateway: MockPaymentGateway) -> World:
+def build_world(
+    database: Database, catalog: Catalog, gateway: MockPaymentGateway, *, docs_enabled: bool = False
+) -> World:
+    """Montar o OpenAPI custa dez vezes mais que o resto, então só o monta quem o testa."""
     config = Settings()
     signals = SignalRecorder()
     orders = SqliteOrderRepository(database)
@@ -153,7 +156,7 @@ def build_world(database: Database, catalog: Catalog, gateway: MockPaymentGatewa
     services = Services(
         options=ApiOptions(
             cookie_secure=False,
-            docs_enabled=True,
+            docs_enabled=docs_enabled,
             dev_routes_enabled=True,
             max_body_bytes=config.max_body_bytes,
             webhook_token=SecretStr(WEBHOOK_TOKEN),

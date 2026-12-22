@@ -68,6 +68,18 @@ async def test_a_guest_behind_the_proxy_cannot_escape_the_limit(tmp_path: Path, 
 
 
 @pytest.mark.anyio
+async def test_another_spelling_of_the_path_has_the_same_limit(tmp_path: Path) -> None:
+    async with running_production(tmp_path, rate_limit_orders=LIMIT) as shop:
+        codes = [
+            (await shop.client.post(path, json=pix_payload(), headers={"Idempotency-Key": str(uuid4())})).status_code
+            for path in ("/api/%6Frders", "/%61pi/orders", "/api/order%73", "/api/%6F%72ders")
+        ]
+        assert codes == [201] * LIMIT + [429]
+        for path in ("/api/orders/", "/api//orders", "/API/orders"):
+            _ = assert_problem(await shop.client.post(path, json=pix_payload()), 404, "not-found")
+
+
+@pytest.mark.anyio
 async def test_failed_attempts_also_count(tmp_path: Path) -> None:
     """Testar cartões roubados é justamente mandar pedidos que falham."""
     async with running_production(tmp_path, rate_limit_orders=LIMIT) as shop:
