@@ -68,7 +68,7 @@
 
 1. **Criar repositório no GitHub** (`gh repo create`) e ativar branch protection na `main` exigindo todos os checks do CI verdes.
 2. **Criar `.github/dependabot.yml`** cobrindo `uv`/`pip` (`/backend`), `npm` (`/frontend`), `docker` (`/backend` e `/frontend`) e `github-actions` (`/`), com **`open-pull-requests-limit: 0`** nas atualizações de versão (delegadas ao Renovate) para manter ativos **apenas os alertas e PRs de security updates (CVE)** do Dependabot.
-3. **Criar `renovate.json`** com cooldown (`minimumReleaseAge: "7 days"`) para atualizações de versão de todas as dependências.
+3. **Criar `renovate.json`** para atualizações de versão de todas as dependências, sempre para a versão estável mais recente e sem período de espera.
 4. **GitHub Actions:** todas as actions em `.github/workflows/*.yml` **DEVEM** ser pinadas por **SHA completo de commit** (com comentário da versão) e validadas com `actionlint`.
 5. **Criar `AGENTS.md` na raiz do repositório** com os guardrails invioláveis:
    - O **CI é o único gate inviolável**: agentes de IA **não podem** desabilitar regras de `ruff`, `basedpyright`/`pyright`, `ESLint`, `import-linter`, `Semgrep` ou enfraquecer testes/cobertura para fazer o build passar.

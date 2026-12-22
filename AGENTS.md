@@ -14,7 +14,7 @@ Vale para qualquer agente de IA (e humano) que altere este repositório.
 ## 2. Prioridade de segurança
 
 PRs de segurança (Dependabot/CVE) de severidade **Alta** ou **Crítica** têm prioridade absoluta sobre qualquer
-outra entrega. Atualizações comuns de versão vêm do Renovate, com cooldown de 7 dias.
+outra entrega. Atualizações comuns de versão vêm do Renovate, sem período de espera.
 
 ## 3. Proibições de código
 
@@ -42,6 +42,8 @@ Frontend (TypeScript):
 
 - GitHub Actions pinadas por **SHA completo** com comentário da versão.
 - Imagens Docker pinadas por tag e digest. `uv sync --locked` e `npm ci` sempre.
+- Sempre a versão estável mais recente de tudo; só fique abaixo dela quando uma dependência exigir (ex.: Angular 22
+  requer TypeScript < 6.1).
 - Python 3.15 (fallback único: 3.13). Build free-threaded (`3.15t`) é vedado.
 
 ## 6. Contrato
