@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { stagger } from 'animejs';
 
 import { type OrderView } from '../../core/api/models';
@@ -99,13 +99,17 @@ export class LevelUp {
   constructor() {
     const audio = inject(AudioService);
     const motion = inject(Motion);
+    // Quem chegou por um link do site perdeu o foco junto com ele.
+    const arrivedByLink = inject(Router).navigated;
     afterNextRender(() => {
       this.xp.set(100);
+      const title = this.title().nativeElement;
+      if (this.fresh() || arrivedByLink) {
+        title.focus({ preventScroll: true });
+      }
       if (!this.fresh()) {
         return;
       }
-      const title = this.title().nativeElement;
-      title.focus({ preventScroll: true });
       title.ownerDocument.defaultView?.scrollTo({ top: 0 });
       audio.playLevelUp();
       this.burst().fire(44, 260);

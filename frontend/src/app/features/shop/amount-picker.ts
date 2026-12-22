@@ -106,7 +106,7 @@ export class AmountPicker {
   }
 
   private celebrateOverkill(): void {
-    this.audio.playCoin(this.state().percent());
+    this.audio.playCoin(this.state().percent() ?? 100);
     this.burst().fire(26, 170);
     this.motion.play(this.stage().nativeElement, {
       scale: [1.12, 1],

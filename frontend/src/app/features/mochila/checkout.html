@@ -3,6 +3,19 @@
     <ng-content />
 
     <form id="checkout" novalidate autocomplete="on" (submit)="pay($event)">
+      @if (unresolved()) {
+        <div class="unresolved" data-testid="unresolved">
+          <h2>Uma tentativa ficou sem resposta</h2>
+          <p>
+            Ela pode ter sido cobrada. Confira o aplicativo do banco e o seu e-mail antes de pagar
+            de novo.
+          </p>
+          <p>
+            Se repetir os mesmos dados, presentes e forma de pagamento, a gente reconhece o pedido e
+            não cobra duas vezes.
+          </p>
+        </div>
+      }
       @if (failure() || summary().length > 0) {
         <div #problems class="problems" role="alert" tabindex="-1" data-testid="problems">
           @if (failure(); as problem) {
@@ -13,6 +26,21 @@
             @if (problem.offerPix && payment()?.methods?.includes('pix')) {
               <button pmButton type="button" variant="outlined" (click)="choose('pix')">
                 Trocar para Pix
+              </button>
+            }
+            @if (problem.conflict; as attempt) {
+              <p>
+                Só faça um pagamento novo se tiver certeza de que o anterior não passou, ou se
+                quiser mesmo pagar os dois.
+              </p>
+              <button
+                pmButton
+                type="button"
+                variant="outlined"
+                data-testid="pay-anyway"
+                (click)="pay($event, attempt)"
+              >
+                Fazer um pagamento novo mesmo assim
               </button>
             }
           }

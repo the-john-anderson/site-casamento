@@ -17,6 +17,7 @@ const SERVER_SLUGS = [
   'rate-limited',
   'payload-too-large',
   'not-found',
+  'method-not-allowed',
   'unauthorized',
   'forbidden',
   'internal',

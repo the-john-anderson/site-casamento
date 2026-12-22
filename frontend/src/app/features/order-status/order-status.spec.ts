@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { EVENT_SOURCE_FACTORY } from '../../core/api/order-watcher';
 import { AudioService } from '../../core/audio/audio-service';
@@ -11,7 +11,7 @@ import { ActiveOrderStore } from '../../core/state/active-order.store';
 import { MochilaStore } from '../../core/state/mochila.store';
 import { FakeEventSource } from '../../testing/fake-event-source';
 import { catalogJson, ORDER_ID, orderJson, problemJson } from '../../testing/fixtures';
-import { OrderStatus } from './order-status';
+import { LATE_CODE_MS, OrderStatus } from './order-status';
 import { pixDeadline } from './pix-deadline';
 
 const ORDER_URL = `/api/orders/${ORDER_ID}`;
@@ -72,6 +72,7 @@ describe('tela do pedido', () => {
 
   afterEach(() => {
     fixture.destroy();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -104,6 +105,45 @@ describe('tela do pedido', () => {
     expect(root.textContent).toContain('Level Up!');
     expect(fanfare).not.toHaveBeenCalled();
     expect(TestBed.inject(MochilaStore).count()).toBe(1);
+  });
+
+  it('vindo do checkout, o foco vai para o título; recarregando, não', async () => {
+    await open(orderJson);
+    expect(document.activeElement).toBe(document.body);
+    fixture.destroy();
+
+    TestBed.inject(Router).navigated = true;
+    fixture = TestBed.createComponent(OrderStatus);
+    fixture.componentRef.setInput('id', ORDER_ID);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    TestBed.tick();
+    http.expectOne(ORDER_URL).flush(orderJson);
+    await settle();
+    expect(document.activeElement).toBe(root.querySelector('h1'));
+    expect(document.activeElement?.textContent).toContain('Falta só o Pix');
+  });
+
+  it('Pix sem código: depois de um minuto oferece voltar à Mochila para gerar outro', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    TestBed.inject(ActiveOrderStore).track(ORDER_ID);
+    fixture = TestBed.createComponent(OrderStatus);
+    fixture.componentRef.setInput('id', ORDER_ID);
+    root = fixture.nativeElement as HTMLElement;
+    TestBed.tick();
+    http.expectOne(ORDER_URL).flush({ ...orderJson, pix: null });
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    stream?.emitStatus('pending');
+    expect(root.textContent).toContain('aparece aqui em instantes');
+
+    await vi.advanceTimersByTimeAsync(LATE_CODE_MS);
+    TestBed.tick();
+    expect(root.textContent).not.toContain('em instantes');
+    button('Voltar à Mochila').click();
+    expect(navigate).toHaveBeenCalledWith(['/mochila']);
+    expect(TestBed.inject(ActiveOrderStore).id()).toBeNull();
   });
 
   it('simula o pagamento só no sandbox', async () => {

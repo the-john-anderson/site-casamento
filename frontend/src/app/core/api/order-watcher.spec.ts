@@ -79,6 +79,32 @@ describe('OrderWatcher', () => {
     expect(source().readyState).toBe(FakeEventSource.CLOSED);
   });
 
+  it('Pix sem código: consulta junto com o SSE e para quando o código chega', async () => {
+    getOrder.mockResolvedValue({ ...order('pending'), pix: null });
+    const watch = start();
+    await vi.advanceTimersByTimeAsync(0);
+    source().emitStatus('pending');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(watch.mode()).toBe('live');
+    expect(getOrder).toHaveBeenCalledTimes(3);
+
+    getOrder.mockResolvedValue(order('pending'));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(watch.order()?.pix?.copy_paste).toBe('000201');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 5);
+    expect(getOrder).toHaveBeenCalledTimes(4);
+    expect(source().readyState).not.toBe(FakeEventSource.CLOSED);
+  });
+
+  it('cartão pendente não tem código para esperar', async () => {
+    getOrder.mockResolvedValue({ ...order('pending'), method: 'credit_card', pix: null });
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    source().emitStatus('pending');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 5);
+    expect(getOrder).toHaveBeenCalledTimes(1);
+  });
+
   it('cai para polling a cada 3 s quando o SSE falha, e para no estado final', async () => {
     const watch = start();
     await vi.advanceTimersByTimeAsync(0);

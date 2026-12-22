@@ -2,6 +2,10 @@
   display: block;
 }
 
+fieldset {
+  min-width: 0;
+}
+
 legend {
   margin-bottom: 0.75rem;
   font-family: var(--font-display);
@@ -95,7 +99,9 @@ legend {
 
 .sheet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.125rem;
+  overflow-wrap: anywhere;
   padding: 0.5rem 0.75rem;
   background: var(--md-surface-container-lowest);
   font-size: var(--text-caption);
@@ -155,7 +161,7 @@ legend {
 
 @media (width >= 48rem) {
   .options {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .head {

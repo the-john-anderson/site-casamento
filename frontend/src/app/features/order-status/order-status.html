@@ -3,7 +3,7 @@
     @if (current.status === 'paid') {
       <app-level-up [order]="current" [fresh]="fresh()" />
     } @else if (current.status === 'pending') {
-      <h1 id="order-title" class="text-headline">
+      <h1 id="order-title" #title tabindex="-1" class="text-headline">
         {{ current.method === 'pix' ? 'Falta só o Pix' : 'Conversando com o seu banco' }}
       </h1>
 
@@ -24,9 +24,22 @@
       @if (current.pix; as pix) {
         <app-pix-payment [pix]="pix" [total]="current.total" />
       } @else if (current.method === 'pix') {
-        <p class="text-body-lg">
-          O QR Code ainda está sendo desenhado pixel por pixel. Ele aparece aqui em instantes.
-        </p>
+        <div class="no-code" role="status">
+          @if (codeIsLate()) {
+            <p class="text-body-lg">
+              O QR Code está demorando mais que o normal. Sem ele ninguém consegue pagar este
+              pedido, então nada foi cobrado. Dá para esperar aqui ou voltar à Mochila e gerar outro
+              Pix.
+            </p>
+            <button pmButton type="button" variant="tonal" (click)="startOver()">
+              Voltar à Mochila
+            </button>
+          } @else {
+            <p class="text-body-lg">
+              O QR Code ainda está sendo desenhado pixel por pixel. Ele aparece aqui em instantes.
+            </p>
+          }
+        </div>
       } @else {
         <p class="text-body-lg">
           Costuma levar segundos, às vezes alguns minutos. Pode deixar esta tela aberta: ela avisa
@@ -73,7 +86,7 @@
   @if (ending(); as end) {
     <pm-pixel-frame class="ending">
       <pm-icon [name]="end.icon" />
-      <h1 id="order-title" class="text-headline">{{ end.title }}</h1>
+      <h1 id="order-title" #title tabindex="-1" class="text-headline">{{ end.title }}</h1>
       <p class="text-body-lg" role="status">{{ end.text }}</p>
       @if (end.retry) {
         <a pmButton size="lg" routerLink="/mochila">Voltar à Mochila</a>

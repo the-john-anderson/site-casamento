@@ -214,3 +214,37 @@
     gap: 1rem;
   }
 }
+
+/* Celular deitado: a cena fica ao lado do valor, para ele nunca nascer fora da tela. */
+@media (height < 30rem) and (width >= 35rem) {
+  :host {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    gap: 0.375rem 1.25rem;
+  }
+
+  .stage {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .window {
+    height: 5.5rem;
+  }
+
+  .speech {
+    min-height: 5.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .amount,
+  .slider,
+  .chips {
+    grid-column: 2;
+  }
+
+  .full {
+    grid-row: 3;
+  }
+}

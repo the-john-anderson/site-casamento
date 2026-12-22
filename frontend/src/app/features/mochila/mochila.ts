@@ -1,4 +1,4 @@
-import { Component, effect, inject, untracked } from '@angular/core';
+import { Component, DOCUMENT, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ActiveOrderStore } from '../../core/state/active-order.store';
@@ -14,15 +14,24 @@ import { UpsellOffer } from './upsell-offer';
   imports: [BagLines, Button, Checkout, Icon, PixelFrame, RouterLink, UpsellOffer],
   templateUrl: './mochila.html',
   styleUrl: './mochila.css',
+  host: { '(document:visibilitychange)': 'recheckOrder()' },
 })
 export class Mochila {
   protected readonly mochila = inject(MochilaStore);
   protected readonly catalog = inject(CatalogStore);
   protected readonly activeOrder = inject(ActiveOrderStore);
+  private readonly document = inject(DOCUMENT);
+  /** Pedido que caiu enquanto o convidado estava longe: explica por que a Mochila esvaziou. */
+  protected readonly paidOrderId = signal<string | null>(null);
 
   constructor() {
     const snackbar = inject(Snackbar);
     void this.catalog.load();
+    effect(() => {
+      if (this.mochila.restored()) {
+        untracked(() => void this.checkOrder());
+      }
+    });
     effect(() => {
       if (this.catalog.status() === 'ready' && this.mochila.restored()) {
         untracked(() => {
@@ -32,5 +41,19 @@ export class Mochila {
         });
       }
     });
+  }
+
+  /** O convidado volta do app do banco para esta aba. */
+  protected recheckOrder(): void {
+    if (this.document.visibilityState === 'visible') {
+      void this.checkOrder();
+    }
+  }
+
+  private async checkOrder(): Promise<void> {
+    const order = await this.activeOrder.check();
+    if (order?.status === 'paid') {
+      this.paidOrderId.set(order.id);
+    }
   }
 }

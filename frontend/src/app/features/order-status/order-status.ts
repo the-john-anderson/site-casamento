@@ -3,12 +3,14 @@ import {
   computed,
   DestroyRef,
   effect,
+  type ElementRef,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ApiClient } from '../../core/api/api-client';
 import { toApiError } from '../../core/api/api-error';
@@ -21,6 +23,9 @@ import { MochilaStore } from '../../core/state/mochila.store';
 import { Button, Icon, type IconName, PixelFrame, Progress } from '../../shared';
 import { LevelUp } from './level-up';
 import { PixPayment } from './pix-payment';
+
+/** Depois disso a tela para de prometer o QR Code "em instantes" e oferece uma saída. */
+export const LATE_CODE_MS = 60_000;
 
 interface Ending {
   readonly icon: IconName;
@@ -72,6 +77,7 @@ export class OrderStatus {
   private readonly mochila = inject(MochilaStore);
   protected readonly catalog = inject(CatalogStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   private readonly watch = signal<OrderWatch | null>(null);
   protected readonly order = computed(() => this.watch()?.order() ?? null);
@@ -90,8 +96,37 @@ export class OrderStatus {
   protected readonly simulating = signal(false);
   protected readonly simulateError = signal<string | null>(null);
 
+  private readonly missingCode = computed(() => {
+    const order = this.order();
+    return order?.status === 'pending' && order.method === 'pix' && order.pix === null;
+  });
+  protected readonly codeIsLate = signal(false);
+
+  /** Título da tela já com resposta. O Level Up cuida do foco dele. */
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+
   constructor() {
     void this.catalog.load();
+    effect((onCleanup) => {
+      this.codeIsLate.set(false);
+      if (this.missingCode()) {
+        const timer = setTimeout(() => {
+          this.codeIsLate.set(true);
+        }, LATE_CODE_MS);
+        onCleanup(() => {
+          clearTimeout(timer);
+        });
+      }
+    });
+    // Vindo do checkout, o botão em foco deixou de existir. No primeiro carregamento o foco é do navegador.
+    let needsFocus = this.router.navigated;
+    effect(() => {
+      const title = this.title()?.nativeElement;
+      if (title && needsFocus) {
+        needsFocus = false;
+        title.focus({ preventScroll: true });
+      }
+    });
     effect((onCleanup) => {
       const id = this.id();
       const watch = untracked(() => this.watcher.watch(id, this.destroyRef));
@@ -118,6 +153,12 @@ export class OrderStatus {
         }
       });
     });
+  }
+
+  /** Sem código não há como pagar este pedido: a Mochila pode virar outro sem risco de pagar dois. */
+  protected async startOver(): Promise<void> {
+    this.activeOrder.discard(this.id());
+    await this.router.navigate(['/mochila']);
   }
 
   protected retry(): void {

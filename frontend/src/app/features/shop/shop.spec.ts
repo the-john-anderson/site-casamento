@@ -106,6 +106,17 @@ describe('ItemDialog', () => {
     expect(root.textContent).toContain('Digite um valor em reais');
   });
 
+  it('apagar um valor Overkill tira a conquista e o percentual da tela', async () => {
+    await open();
+    await enter(field(), '9999');
+    expect(query('.percent').textContent).toContain('>100%');
+    await enter(field(), '0');
+    expect(query('.percent').textContent.trim()).toBe('--%');
+    expect(root.textContent).not.toContain('Conquista secreta!');
+    expect(slider().value).toBe('1');
+    expect(slider().getAttribute('aria-valuetext')).toMatch(/^Sem valor\./);
+  });
+
   it('item que já está na Mochila abre com o valor dele', async () => {
     TestBed.inject(MochilaStore).put('sofa-soneca', cents(5000));
     await open();

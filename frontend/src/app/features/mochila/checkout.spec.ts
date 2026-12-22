@@ -11,6 +11,7 @@ import { provideAudio } from '../../core/audio/provide-audio';
 import { cents } from '../../core/money/money';
 import { ActiveOrderStore } from '../../core/state/active-order.store';
 import { MochilaStore } from '../../core/state/mochila.store';
+import { PaymentAttemptStore } from '../../core/state/payment-attempt.store';
 import { catalogJson, ORDER_ID, orderJson, problemJson } from '../../testing/fixtures';
 import { Mochila } from './mochila';
 
@@ -79,6 +80,18 @@ describe('checkout da Mochila', () => {
   const bodyOf = (request: TestRequest): Record<string, unknown> =>
     request.request.body as Record<string, unknown>;
 
+  async function loseAnswer(): Promise<TestRequest> {
+    const request = http.expectOne('/api/orders');
+    request.error(new ProgressEvent('error'));
+    await settle();
+    return request;
+  }
+
+  async function fail(request: TestRequest, slug: string, status: number): Promise<void> {
+    request.flush(problemJson(slug, status), { status, statusText: 'Erro' });
+    await settle();
+  }
+
   async function open(amount = 32_000): Promise<void> {
     const mochila = TestBed.inject(MochilaStore);
     mochila.restore();
@@ -91,8 +104,7 @@ describe('checkout da Mochila', () => {
     await settle();
   }
 
-  beforeEach(() => {
-    localStorage.clear();
+  function configure(): void {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -103,6 +115,11 @@ describe('checkout da Mochila', () => {
     });
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    configure();
   });
 
   afterEach(() => {
@@ -156,13 +173,11 @@ describe('checkout da Mochila', () => {
     expect(control('card-number').getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('queda de rede repete a mesma chave; conteúdo novo ganha outra', async () => {
+  it('sem resposta, a chave vale até para conteúdo novo; só a escolha explícita troca', async () => {
     await open();
     await fill({ nickname: 'Tia', ...PAYER });
     await pay();
-    const first = http.expectOne('/api/orders');
-    first.error(new ProgressEvent('error'));
-    await settle();
+    const first = await loseAnswer();
     expect(problems().textContent).toContain('não cobra duas vezes');
     expect(document.activeElement).toBe(problems());
 
@@ -170,15 +185,199 @@ describe('checkout da Mochila', () => {
     const second = http.expectOne('/api/orders');
     expect(keyOf(second)).toBe(keyOf(first));
     expect(bodyOf(second)).toEqual(bodyOf(first));
-    second.flush(problemJson('payment-unavailable', 503), { status: 503, statusText: 'Erro' });
-    await settle();
+    await fail(second, 'payment-unavailable', 503);
 
     await fill({ nickname: 'Tio' });
     await pay();
     const third = http.expectOne('/api/orders');
-    expect(keyOf(third)).not.toBe(keyOf(first));
+    expect(keyOf(third)).toBe(keyOf(first));
+    await fail(third, 'idempotency-conflict', 409);
+    expect(problems().textContent).toContain('pode ter sido cobrada');
+    expect(problems().textContent).toContain('Confira o aplicativo do banco');
+    expect(document.activeElement).toBe(problems());
+
+    // Insistir no botão de pagar não é escolher: continua barrado.
+    await pay();
+    const fourth = http.expectOne('/api/orders');
+    expect(keyOf(fourth)).toBe(keyOf(first));
+    await fail(fourth, 'idempotency-conflict', 409);
+
+    query('[data-testid=pay-anyway]').click();
+    await settle();
+    const fifth = http.expectOne('/api/orders');
+    expect(keyOf(fifth)).not.toBe(keyOf(first));
+    fifth.flush(orderJson);
+    await settle();
+    expect(TestBed.inject(PaymentAttemptStore).unresolved()).toBe(false);
+  });
+
+  it('depois do 409, os dados de antes recuperam o pedido com a mesma chave', async () => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    const first = await loseAnswer();
+    await fill({ nickname: 'Tio' });
+    await pay();
+    await fail(http.expectOne('/api/orders'), 'idempotency-conflict', 409);
+    await fill({ nickname: 'Tia' });
+    await pay();
+    const recovered = http.expectOne('/api/orders');
+    expect(keyOf(recovered)).toBe(keyOf(first));
+    expect(bodyOf(recovered)).toEqual(bodyOf(first));
+    recovered.flush(orderJson);
+    await settle();
+  });
+
+  it('escolher pagar de novo com campo inválido não abre mão da chave', async () => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    const first = await loseAnswer();
+    await fill({ nickname: 'Tio' });
+    await pay();
+    await fail(http.expectOne('/api/orders'), 'idempotency-conflict', 409);
+    await fill({ cpf: '' });
+    query('[data-testid=pay-anyway]').click();
+    await settle();
+    await fill({ cpf: PAYER.cpf });
+    await pay();
+    const next = http.expectOne('/api/orders');
+    expect(keyOf(next)).toBe(keyOf(first));
+    next.flush(orderJson);
+    await settle();
+  });
+
+  it('recarregar sem resposta: avisa, repete a chave e não guarda dado nenhum', async () => {
+    await open();
+    await fill({ nickname: 'Tia', message: 'Oi', ...PAYER });
+    await pay();
+    const first = await loseAnswer();
+    const saved = JSON.stringify(Object.entries(localStorage));
+    expect(saved).toContain(keyOf(first));
+    for (const secret of ['Tia', 'Oi', 'Maria', PAYER.cpf, '529.982', PAYER.email]) {
+      expect(saved).not.toContain(secret);
+    }
+
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    configure();
+    await open();
+    expect(query('[data-testid=unresolved]').textContent).toContain('Ela pode ter sido cobrada');
+    await fill({ nickname: 'Tia', message: 'Oi', ...PAYER });
+    await pay();
+    const second = http.expectOne('/api/orders');
+    expect(keyOf(second)).toBe(keyOf(first));
+    expect(bodyOf(second)).toEqual(bodyOf(first));
+    second.flush(orderJson);
+    await settle();
+    expect(root.querySelector('[data-testid=unresolved]')).toBeNull();
+  });
+
+  it('cartão sem resposta, depois Pix, depois o mesmo cartão: uma chave só', async () => {
+    await open();
+    await chooseCard();
+    await fill({ nickname: 'Tia', ...PAYER, ...CARD });
+    await pay();
+    const first = await loseAnswer();
+
+    query('input[name=method][value=pix]').click();
+    await settle();
+    expect(query('[data-testid=unresolved]').textContent).toContain('Ela pode ter sido cobrada');
+    await pay();
+    const pix = http.expectOne('/api/orders');
+    expect(keyOf(pix)).toBe(keyOf(first));
+    await fail(pix, 'idempotency-conflict', 409);
+
+    await chooseCard();
+    await pay();
+    const again = http.expectOne('/api/orders');
+    expect(keyOf(again)).toBe(keyOf(first));
+    expect(bodyOf(again)).toEqual(bodyOf(first));
+    again.flush({ ...orderJson, method: 'credit_card', pix: null });
+    await settle();
+  });
+
+  it('erro de validação no meio não faz esquecer a tentativa sem resposta', async () => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    const first = await loseAnswer();
+    await fill({ message: 'veja exemplo.com' });
+    await pay();
+    await fail(http.expectOne('/api/orders'), 'message-rejected', 422);
+    await fill({ message: '' });
+    await pay();
+    const third = http.expectOne('/api/orders');
+    expect(keyOf(third)).toBe(keyOf(first));
     third.flush(orderJson);
     await settle();
+  });
+
+  it('segura a saída da página só enquanto o envio está no ar', async () => {
+    const leave = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    expect(leave()).toBe(false);
+    await pay();
+    expect(leave()).toBe(true);
+    await loseAnswer();
+    expect(leave()).toBe(false);
+  });
+
+  it('se a tela do pedido não abre, avisa que o pedido existe', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('chunk'));
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    http.expectOne('/api/orders').flush(orderJson);
+    await settle();
+    expect(problems().textContent).toContain('Não pague de novo');
+    expect(root.textContent).toContain('Voltar ao pedido');
+  });
+
+  it('pagador recusado no Pix fala dos dados, não de cartão', async () => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    await fail(http.expectOne('/api/orders'), 'payment-declined', 402);
+    expect(problems().textContent).toContain('O banco não aceitou os dados');
+    expect(problems().textContent).toContain('Nada foi cobrado');
+    expect(problems().textContent).not.toMatch(/cartão|Trocar para Pix/);
+  });
+
+  describe('com um pedido guardado', () => {
+    const ORDER_URL = `/api/orders/${ORDER_ID}`;
+
+    beforeEach(() => {
+      TestBed.inject(ActiveOrderStore).track(ORDER_ID);
+    });
+
+    it('pago com a aba fechada: esvazia a Mochila e explica', async () => {
+      await open();
+      http.expectOne(ORDER_URL).flush({ ...orderJson, status: 'paid', pix: null });
+      await settle();
+      expect(query('[data-testid=paid-notice]').textContent).toContain('Seu pagamento caiu!');
+      expect(query('[data-testid=paid-notice] a').getAttribute('href')).toBe(`/pedido/${ORDER_ID}`);
+      expect(TestBed.inject(MochilaStore).isEmpty()).toBe(true);
+      expect(root.querySelector('[data-testid=pay]')).toBeNull();
+    });
+
+    it('ainda pendente: pede para não pagar de novo e confere ao voltar para a aba', async () => {
+      await open();
+      http.expectOne(ORDER_URL).flush(orderJson);
+      await settle();
+      expect(query('.waiting').textContent).toContain('não pague de novo');
+      expect(TestBed.inject(MochilaStore).count()).toBe(1);
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectOne(ORDER_URL).flush({ ...orderJson, status: 'paid', pix: null });
+      await settle();
+      expect(root.querySelector('[data-testid=paid-notice]')).not.toBeNull();
+    });
   });
 
   it('cartão recusado: limpa o cartão, troca a chave e oferece Pix', async () => {

@@ -23,6 +23,7 @@ import { ActiveOrderStore } from '../../core/state/active-order.store';
 import { CatalogStore } from '../../core/state/catalog.store';
 import { MochilaStore } from '../../core/state/mochila.store';
 import { OrderDraftStore } from '../../core/state/order-draft.store';
+import { type PaymentAttempt, PaymentAttemptStore } from '../../core/state/payment-attempt.store';
 import { Button, Icon, TextField } from '../../shared';
 import {
   maskCardNumber,
@@ -48,6 +49,8 @@ interface Failure {
   readonly title: string;
   readonly messages: readonly string[];
   readonly offerPix: boolean;
+  /** 409: a tentativa que o convidado pode abandonar, sabendo que ela talvez tenha sido cobrada. */
+  readonly conflict: PaymentAttempt | null;
 }
 
 interface SummaryEntry {
@@ -55,22 +58,36 @@ interface SummaryEntry {
   readonly field: ReadonlyFieldTree<unknown> | null;
 }
 
-/** Sem resposta clara, o pedido pode existir: a repetição precisa da mesma chave. */
-const MAY_HAVE_CHARGED: ReadonlySet<ApiErrorKind> = new Set<ApiErrorKind>([
-  'network',
-  'contract',
-  'payment-unavailable',
-  'internal',
-  'unknown',
+/** O servidor devolve estes antes de reservar a chave: este envio não cobrou nada. */
+const REFUSED_BEFORE_CHARGE: ReadonlySet<ApiErrorKind> = new Set<ApiErrorKind>([
+  'validation',
+  'unknown-item',
+  'message-rejected',
+  'immortal-needs-message',
+  'below-floor',
+  'above-limit',
+  'installments-invalid',
+  'idempotency-key-missing',
+  'payload-too-large',
+  'rate-limited',
 ]);
 const SAFE_RETRY =
-  'Fique nesta página e toque em pagar de novo: se o pedido já entrou, a gente reconhece e não cobra duas vezes.';
+  'Fique nesta página e toque em pagar de novo sem mudar nada: se o pedido já entrou, a gente reconhece e não cobra duas vezes.';
+const ORDER_PAGE_FAILED: Failure = {
+  title: 'Seu pedido já foi criado',
+  messages: [
+    'Só a próxima tela não carregou. Não pague de novo: confira a conexão e toque em "Voltar ao pedido", no alto da página.',
+  ],
+  offerPix: false,
+  conflict: null,
+};
 
 @Component({
   selector: 'app-checkout',
   imports: [BrlPipe, Button, FormField, Icon, InputMask, TextField, TierPicker],
   templateUrl: './checkout.html',
   styleUrl: './checkout.css',
+  host: { '(window:beforeunload)': 'warnBeforeLeaving($event)' },
 })
 export class Checkout {
   protected readonly mochila = inject(MochilaStore);
@@ -78,6 +95,7 @@ export class Checkout {
   private readonly catalog = inject(CatalogStore);
   private readonly api = inject(ApiClient);
   private readonly activeOrder = inject(ActiveOrderStore);
+  private readonly attempts = inject(PaymentAttemptStore);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private destroyed = false;
@@ -117,6 +135,10 @@ export class Checkout {
   );
 
   protected readonly failure = signal<Failure | null>(null);
+  /** Lembrete de uma tentativa sem resposta, de antes de recarregar ou de trocar a forma de pagar. */
+  protected readonly unresolved = computed(
+    () => this.attempts.unresolved() && !this.sending() && this.failure() === null,
+  );
   private readonly showErrors = signal(false);
   protected readonly summary = computed<readonly SummaryEntry[]>(() => {
     if (!this.showErrors()) {
@@ -176,45 +198,69 @@ export class Checkout {
   }
 
   /** `submit` marca os campos como tocados e ignora um segundo envio enquanto o primeiro voa. */
-  protected async pay(event: Event): Promise<void> {
+  protected async pay(event: Event, abandoned: PaymentAttempt | null = null): Promise<void> {
     event.preventDefault();
     if (this.sending()) {
       return;
     }
     this.failure.set(null);
     this.showErrors.set(true);
-    const valid = await submit(this.form, () => this.send());
+    const valid = await submit(this.form, () => this.send(abandoned));
     // Queda de rede e cartão recusado não são erro de campo: para o `submit` deu tudo certo.
     if ((!valid || this.failure() !== null) && !this.destroyed) {
       this.focusProblems();
     }
   }
 
-  private async send(): Promise<readonly ServerProblem[]> {
-    const order = this.buildOrder();
-    try {
-      const { id } = await this.api.createOrder(order, this.draft.idempotencyKeyFor(order));
-      this.activeOrder.track(id);
-      this.clearCard();
-      if (!this.destroyed) {
-        await this.router.navigate(['/pedido', id]);
-      }
-      return [];
-    } catch (cause) {
-      return this.explain(toApiError(cause));
+  /** Só enquanto a resposta não vem ou se o navegador não guardou a chave da tentativa. */
+  protected warnBeforeLeaving(event: BeforeUnloadEvent): void {
+    if (this.sending() || this.attempts.onlyInMemory()) {
+      event.preventDefault();
     }
   }
 
-  private explain(error: ApiError): readonly ServerProblem[] {
+  private async send(abandoned: PaymentAttempt | null): Promise<readonly ServerProblem[]> {
+    if (abandoned) {
+      this.attempts.abandon(abandoned);
+    }
+    const order = this.buildOrder();
+    const attempt = this.attempts.begin(order);
+    let id: string;
+    try {
+      ({ id } = await this.api.createOrder(order, attempt.key));
+    } catch (cause) {
+      return this.explain(toApiError(cause), attempt, order.payment.method);
+    }
+    this.activeOrder.track(id);
+    this.attempts.accepted(attempt);
+    this.clearCard();
+    if (!this.destroyed) {
+      try {
+        await this.router.navigate(['/pedido', id]);
+      } catch {
+        // A tela do pedido é baixada na hora: sem rede, o pedido existe mas ela não abre.
+        this.failure.set(ORDER_PAGE_FAILED);
+      }
+    }
+    return [];
+  }
+
+  private explain(
+    error: ApiError,
+    attempt: PaymentAttempt,
+    method: PaymentMethod,
+  ): readonly ServerProblem[] {
     const { mapped, rest } = mapServerErrors(this.form, error.fieldErrors);
     if (error.kind === 'payment-declined') {
-      this.draft.renewIdempotencyKey();
+      this.attempts.declined(attempt);
       this.clearCard();
-    } else if (error.kind === 'idempotency-conflict') {
-      this.draft.renewIdempotencyKey();
+    } else if (REFUSED_BEFORE_CHARGE.has(error.kind)) {
+      this.attempts.refused(attempt);
+    } else {
+      this.attempts.unanswered(attempt);
     }
     if (mapped.length === 0 || rest.length > 0) {
-      this.failure.set(toFailure(error, rest));
+      this.failure.set(toFailure(error, rest, attempt, method));
     }
     return mapped;
   }
@@ -265,29 +311,45 @@ export class Checkout {
   }
 }
 
-function toFailure(error: ApiError, details: readonly string[]): Failure {
+function toFailure(
+  error: ApiError,
+  details: readonly string[],
+  attempt: PaymentAttempt,
+  method: PaymentMethod,
+): Failure {
   const messages = details.length > 0 ? details : [error.message];
+  const plain = { offerPix: false, conflict: null };
   if (error.kind === 'payment-declined') {
+    const isCard = method === 'credit_card';
     return {
-      title: 'O cartão usou Esquiva!',
+      ...plain,
+      title: isCard ? 'O cartão usou Esquiva!' : 'O banco não aceitou os dados',
       messages: [error.message, 'Nada foi cobrado e sua Mochila continua cheia.'],
-      offerPix: true,
+      offerPix: isCard,
     };
   }
-  if (MAY_HAVE_CHARGED.has(error.kind)) {
+  if (error.kind === 'idempotency-conflict') {
     return {
-      title: 'O pedido não respondeu',
-      messages: [...messages, SAFE_RETRY],
-      offerPix: false,
+      ...plain,
+      title: 'Uma tentativa anterior pode ter sido cobrada',
+      messages: [
+        'Ela chegou até nós com outros dados, e este navegador não soube como terminou. Por isso não cobramos nada agora.',
+        'Confira o aplicativo do banco e o seu e-mail antes de pagar de novo.',
+        'Para retomar aquele pedido, repita os mesmos dados, presentes e forma de pagamento e toque em pagar: a gente reconhece e não cobra duas vezes.',
+      ],
+      conflict: attempt,
     };
+  }
+  if (!REFUSED_BEFORE_CHARGE.has(error.kind)) {
+    return { ...plain, title: 'O pedido não respondeu', messages: [...messages, SAFE_RETRY] };
   }
   if (error.kind === 'rate-limited') {
     const seconds = error.retryAfterSeconds;
     return {
+      ...plain,
       title: 'Muitas tentativas seguidas',
       messages: seconds === null ? messages : [...messages, `Tente de novo em ${seconds} s.`],
-      offerPix: false,
     };
   }
-  return { title: 'Não deu para fechar o pedido', messages, offerPix: false };
+  return { ...plain, title: 'Não deu para fechar o pedido', messages };
 }

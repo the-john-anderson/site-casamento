@@ -63,6 +63,12 @@ interface Session {
       color: var(--md-error);
       font-weight: 600;
     }
+    @media (height < 30rem) {
+      .actions button {
+        min-height: 3rem;
+        padding-block: 0.375rem;
+      }
+    }
   `,
 })
 export class ItemDialog {

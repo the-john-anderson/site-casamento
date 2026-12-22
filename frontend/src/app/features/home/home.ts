@@ -8,7 +8,7 @@ import { PressStart } from '../press-start/press-start';
 import { PressStartState } from '../press-start/press-start-state';
 import { ScrollWorld } from '../scroll-world/scroll-world';
 import { Shop } from '../shop/shop';
-import { scrollToSection } from './scroll-to-section';
+import { linkedSection, scrollToSection } from './scroll-to-section';
 
 @Component({
   selector: 'app-home',
@@ -32,16 +32,16 @@ export class Home {
   protected readonly pressStart = inject(PressStartState);
 
   constructor() {
-    const section: unknown = inject(ActivatedRoute).snapshot.data['section'];
-    const cameFromLink = typeof section === 'string' && this.pressStart.open();
-    if (cameFromLink) {
+    // Com o Press Start já fechado, o convidado veio de dentro do site e o roteador cuida da rolagem.
+    const section = this.pressStart.open() ? linkedSection(inject(ActivatedRoute).snapshot) : null;
+    if (section !== null) {
       this.pressStart.dismiss();
     }
     const scroller = inject(ViewportScroller);
     const catalog = inject(CatalogStore);
     afterNextRender(() => {
       const loaded = catalog.load();
-      if (cameFromLink) {
+      if (section !== null) {
         void scrollToSection(scroller, section, loaded);
       }
     });

@@ -7,6 +7,11 @@ const TIME_CONSTANT_MS = 95;
 const SETTLE_FRAMES = 0.05;
 /** Depois de uma pausa (aba escondida, tela travada) o primeiro delta não vira um salto. */
 const MAX_DELTA_MS = 64;
+/**
+ * Topo da tela que não conta como palco visível: a barra superior e a folga das âncoras (80px).
+ * Sem isto, quem para em `#lojinha` deixa uma fresta do palco à vista e baixa a história inteira.
+ */
+const HIDDEN_TOP_PX = 96;
 
 export interface ScrollEngineOptions {
   /** Seção alta que dá o curso da rolagem. */
@@ -41,9 +46,12 @@ export class ScrollEngine {
     this.resizing = new ResizeObserver(() => {
       this.resize();
     });
-    this.watching = new IntersectionObserver((entries) => {
-      this.setVisible(entries.at(-1)?.isIntersecting ?? false);
-    });
+    this.watching = new IntersectionObserver(
+      (entries) => {
+        this.setVisible(entries.at(-1)?.isIntersecting ?? false);
+      },
+      { rootMargin: `-${HIDDEN_TOP_PX}px 0px 0px 0px` },
+    );
     this.resizing.observe(options.stage);
     this.watching.observe(options.track);
     window.addEventListener(

@@ -1,10 +1,13 @@
 import { computed, inject, Service, signal } from '@angular/core';
 
+import { ApiClient } from '../api/api-client';
+import { toApiError } from '../api/api-error';
 import { type Decoded, matching, object, oneOf } from '../api/decode';
 import { isFinalStatus, type OrderView } from '../api/models';
 import { BrowserStorage } from '../platform/browser-storage';
 import { MochilaStore } from './mochila.store';
 import { OrderDraftStore } from './order-draft.store';
+import { PaymentAttemptStore } from './payment-attempt.store';
 
 export const ACTIVE_ORDER_STORAGE_KEY = 'pokemart.pedido';
 
@@ -20,8 +23,10 @@ const storedDecoder = object({
 @Service()
 export class ActiveOrderStore {
   private readonly storage = inject(BrowserStorage);
+  private readonly api = inject(ApiClient);
   private readonly mochila = inject(MochilaStore);
   private readonly draft = inject(OrderDraftStore);
+  private readonly attempts = inject(PaymentAttemptStore);
   private readonly idState = signal<string | null>(null);
 
   /** Espera a Mochila sair do armazenamento, para não divergir do HTML pré-renderizado. */
@@ -37,6 +42,23 @@ export class ActiveOrderStore {
     this.storage.write(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(stored));
   }
 
+  /** Pergunta ao servidor pelo pedido guardado. Devolve o pedido se ele acabou de se encerrar. */
+  async check(): Promise<OrderView | null> {
+    const id = this.id();
+    if (id === null) {
+      return null;
+    }
+    try {
+      const order = await this.api.getOrder(id);
+      return this.settle(order) ? order : null;
+    } catch (cause) {
+      if (toApiError(cause).kind === 'not-found') {
+        this.forget(id);
+      }
+      return null;
+    }
+  }
+
   /**
    * Encerra o acompanhamento de um pedido em estado final. Pago, tira da Mochila só o que ele
    * levou, porque o convidado pode ter posto outra coisa enquanto o Pix não caía. Nos outros
@@ -46,18 +68,15 @@ export class ActiveOrderStore {
     if (this.id() !== order.id || !isFinalStatus(order.status)) {
       return false;
     }
-    this.forget(order.id);
+    this.discard(order.id);
     if (order.status === 'paid') {
       for (const line of order.lines) {
         if (this.mochila.amountOf(line.item_id) === line.amount) {
           this.mochila.remove(line.item_id);
         }
       }
-      this.draft.nickname.set('');
-      this.draft.message.set('');
-      this.draft.selectedTier.set('none');
+      this.draft.clearMessage();
     }
-    this.draft.renewIdempotencyKey();
     return true;
   }
 
@@ -66,6 +85,12 @@ export class ActiveOrderStore {
       this.idState.set(null);
       this.storage.write(ACTIVE_ORDER_STORAGE_KEY, '');
     }
+  }
+
+  /** Além de esquecer, faz o próximo envio, mesmo idêntico, ser um pedido novo. */
+  discard(orderId: string): void {
+    this.forget(orderId);
+    this.attempts.forgetPlaced();
   }
 }
 

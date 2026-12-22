@@ -175,7 +175,7 @@ img {
   gap: 0.625rem;
   margin-top: 1.25rem;
   color: var(--md-on-surface);
-  font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2rem);
+  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
   line-height: 1.1;
   text-shadow: 0 3px 0 var(--pm-ink);
 }
@@ -287,14 +287,30 @@ img {
   .lead {
     margin-top: 0.625rem;
   }
+
+  /* No meio, o botão taparia os noivos. */
+  .finale a {
+    align-self: flex-end;
+  }
 }
 
 /* Sem movimento ou sem JavaScript: a mesma história em três cenas paradas, uma após a outra. */
 @media (prefers-reduced-motion: reduce), (scripting: none) {
-  .track,
+  .track {
+    --scene-height: min(var(--stage-height) - var(--browser-bar), 44rem);
+    height: auto;
+  }
+
   .stage {
     position: static;
     height: auto;
+  }
+
+  /* Presa ao pé da primeira cena: fixa na tela, a pílula cobriria o botão do altar. */
+  .skip {
+    position: absolute;
+    top: calc(var(--scene-height) - var(--pm-touch) - var(--edge));
+    bottom: auto;
   }
 
   canvas,
@@ -306,7 +322,7 @@ img {
 
   .act {
     position: relative;
-    height: min(var(--stage-height) - var(--browser-bar), 44rem);
+    height: var(--scene-height);
     overflow: hidden;
     border-bottom: 4px solid var(--pm-ink);
   }

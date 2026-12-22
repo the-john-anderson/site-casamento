@@ -80,6 +80,18 @@ describe('AmountState', () => {
     expect([state.valid(), state.error()]).toEqual([true, null]);
   });
 
+  it('valor ilegível apaga o percentual e a piada do valor anterior', () => {
+    const state = create();
+    state.type('9999');
+    expect(state.overkill()).toBe(true);
+    state.type('0');
+    expect([state.percent(), state.overkill(), state.sliderValue()]).toEqual([null, false, 1]);
+    expect(state.caption()).not.toBe('patrão');
+    expect(state.description()).toBe(`Sem valor. ${state.caption()}`);
+    state.type('1120');
+    expect([state.percent(), state.caption()]).toEqual([35, 'almofada']);
+  });
+
   it('avisa na hora quando passa do máximo por pedido', () => {
     const state = create();
     state.type('50000,01');

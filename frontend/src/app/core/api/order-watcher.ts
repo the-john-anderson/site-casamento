@@ -39,7 +39,8 @@ export interface OrderWatch {
 
 /**
  * Acompanha um pedido por SSE e cai para polling se o stream falhar.
- * O SSE traz só o status: o pedido completo vem sempre de `GET /api/orders/{id}`.
+ * O SSE traz só o status: o pedido completo vem sempre de `GET /api/orders/{id}`. Por isso um Pix
+ * pendente sem código continua sendo consultado mesmo com o stream no ar.
  */
 @Service()
 export class OrderWatcher {
@@ -154,6 +155,9 @@ class ActiveWatch implements OrderWatch {
       if (status !== null && status !== this.orderState()?.status) {
         void this.refreshAfterEvent(status);
       }
+      if (this.isMissingPixCode()) {
+        this.schedulePoll();
+      }
     });
     source.addEventListener('error', () => {
       if (this.source === source) {
@@ -189,12 +193,23 @@ class ActiveWatch implements OrderWatch {
     this.setTimer(
       () => {
         void this.refresh().then(() => {
-          if (!this.isStopped()) {
+          if (this.modeState() === 'polling' || this.isMissingPixCode()) {
             this.schedulePoll();
           }
         });
       },
       Math.max(POLL_INTERVAL_MS, waitSeconds * 1000),
+    );
+  }
+
+  /** O SSE só traz o status: o código que faltou na criação do pedido vem da consulta. */
+  private isMissingPixCode(): boolean {
+    const order = this.orderState();
+    return (
+      !this.isStopped() &&
+      order?.status === 'pending' &&
+      order.method === 'pix' &&
+      order.pix === null
     );
   }
 

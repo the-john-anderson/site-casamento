@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { catalogJson } from '../../testing/fixtures';
 import { ApiClient } from '../api/api-client';
 import { ApiError } from '../api/api-error';
-import { type Catalog, catalogDecoder, type OrderRequest } from '../api/models';
+import { type Catalog, catalogDecoder } from '../api/models';
 import { MutePreference } from '../audio/mute-preference';
 import { cents } from '../money/money';
 import { CatalogStore } from './catalog.store';
@@ -136,12 +136,6 @@ describe('MochilaStore', () => {
 });
 
 describe('OrderDraftStore', () => {
-  const request = (cpf: string): OrderRequest => ({
-    ...TestBed.inject(OrderDraftStore).toPublicFields(),
-    payer: { full_name: 'Fulana', cpf, email: 'fulana@example.com' },
-    payment: { method: 'pix' },
-  });
-
   it('só cobra o Recado Imortal quando há recado', async () => {
     await TestBed.inject(CatalogStore).load();
     TestBed.inject(MochilaStore).put('kit-ifood', cents(4000));
@@ -159,24 +153,18 @@ describe('OrderDraftStore', () => {
     expect(draft.toPublicFields()).toMatchObject({ message: 'Viva!', immortal_tier: 'gold' });
   });
 
-  it('repete a chave para o mesmo corpo e troca quando algo muda', () => {
+  it('limpa o recado depois do pedido pago', () => {
     const draft = TestBed.inject(OrderDraftStore);
-    const first = draft.idempotencyKeyFor(request('1'));
-    expect(first).toMatch(/^[\da-f-]{36}$/);
-    expect(draft.idempotencyKeyFor(request('1'))).toBe(first);
-    const second = draft.idempotencyKeyFor(request('2'));
-    expect(second).not.toBe(first);
-    draft.renewIdempotencyKey();
-    expect(draft.idempotencyKeyFor(request('2'))).not.toBe(second);
-  });
-
-  it('esvazia tudo depois do pedido criado', () => {
-    const draft = TestBed.inject(OrderDraftStore);
-    TestBed.inject(MochilaStore).put('kit-ifood', cents(4000));
+    draft.nickname.set('Tia');
     draft.message.set('Viva!');
-    draft.reset();
-    expect(draft.message()).toBe('');
-    expect(draft.total()).toBe(0);
+    draft.selectedTier.set('gold');
+    draft.clearMessage();
+    expect(draft.toPublicFields()).toMatchObject({
+      nickname: '',
+      message: null,
+      immortal_tier: 'none',
+    });
+    expect(draft.selectedTier()).toBe('none');
   });
 });
 

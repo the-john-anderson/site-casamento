@@ -13,6 +13,8 @@ import {
 
 type Captioned = Pick<CatalogItem, 'price' | 'captions' | 'overkill_caption'>;
 
+const WAITING_CAPTION = 'O vendedor espera, de lápis na mão. Quanto vai ser?';
+
 /** Vale a maior faixa que não passa do percentual; acima do preço cheio, a piada secreta. */
 export function captionFor(item: Captioned, amount: Cents): string {
   if (isOverkill(item.price, amount)) {
@@ -34,11 +36,21 @@ export class AmountState {
 
   readonly amount = this.amountState.asReadonly();
   readonly text = this.textState.asReadonly();
-  readonly percent = computed(() => percentFromAmount(this.item.price, this.amount()));
-  readonly sliderValue = computed(() => Math.min(100, this.percent()));
-  readonly overkill = computed(() => isOverkill(this.item.price, this.amount()));
-  readonly caption = computed(() => captionFor(this.item, this.amount()));
+  /** `null` enquanto o texto não é um valor: o percentual do valor anterior enganaria. */
+  readonly percent = computed(() =>
+    this.unreadable() ? null : percentFromAmount(this.item.price, this.amount()),
+  );
+  readonly sliderValue = computed(() => Math.min(100, this.percent() ?? 1));
+  readonly overkill = computed(
+    () => !this.unreadable() && isOverkill(this.item.price, this.amount()),
+  );
+  readonly caption = computed(() =>
+    this.unreadable() ? WAITING_CAPTION : captionFor(this.item, this.amount()),
+  );
   readonly description = computed(() => {
+    if (this.unreadable()) {
+      return `Sem valor. ${this.caption()}`;
+    }
     const share = this.overkill() ? 'acima do preço cheio' : `${this.percent()}% do presente`;
     return `${formatBrl(this.amount())}, ${share}. ${this.caption()}`;
   });

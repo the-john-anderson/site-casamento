@@ -55,6 +55,28 @@ async function confirmPayment(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: /Level Up/ })).toBeVisible();
 }
 
+interface SentOrder {
+  readonly key: string | undefined;
+  readonly status: number;
+  readonly orderId: unknown;
+}
+
+/** O servidor recebe todos os envios; o navegador só não fica sabendo do primeiro. */
+async function loseFirstAnswer(page: Page): Promise<readonly SentOrder[]> {
+  const sent: SentOrder[] = [];
+  await page.route('**/api/orders', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { readonly id?: unknown };
+    sent.push({
+      key: route.request().headers()['idempotency-key'],
+      status: response.status(),
+      orderId: body.id,
+    });
+    await (sent.length === 1 ? route.abort('connectionreset') : route.fulfill({ response }));
+  });
+  return sent;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/lojinha');
 });
@@ -120,6 +142,110 @@ test('cartão recusado: nada se perde e dá para trocar por Pix', async ({ page 
   await page.getByRole('button', { name: 'Trocar para Pix' }).click();
   await page.getByTestId('pay').click();
   await expect(page.getByRole('img', { name: 'QR Code do Pix' })).toBeVisible();
+});
+
+test('resposta perdida, página recarregada e os mesmos dados: um pedido só', async ({ page }) => {
+  const sent = await loseFirstAnswer(page);
+  await chooseItem(page, 'Teclado Mecânico do Divórcio', '300');
+  await openBag(page);
+  await fillPeople(page, 'Madrinha Apressada');
+  await page.getByText('Cartão de crédito').click();
+  await fillCard(page, APPROVED_CARD);
+  await page.getByTestId('pay').click();
+  await expect(page.getByTestId('problems')).toContainText('não cobra duas vezes');
+
+  await page.reload();
+  await expect(page.getByTestId('unresolved')).toContainText('Ela pode ter sido cobrada');
+  await expectHealthy(page);
+  await fillPeople(page, 'Madrinha Apressada');
+  await page.getByText('Cartão de crédito').click();
+  await fillCard(page, APPROVED_CARD);
+  await page.getByTestId('pay').click();
+  await expect(page).toHaveURL(/\/pedido\/[\da-f-]{36}$/);
+
+  expect(sent).toHaveLength(2);
+  expect(sent.map(({ status }) => status)).toEqual([201, 201]);
+  expect(new Set(sent.map(({ key }) => key)).size).toBe(1);
+  expect(new Set(sent.map(({ orderId }) => orderId)).size).toBe(1);
+  expect(page.url()).toContain(String(sent[0]?.orderId));
+});
+
+test('resposta perdida e outros dados: só cobra de novo com escolha explícita', async ({
+  page,
+}) => {
+  const sent = await loseFirstAnswer(page);
+  await chooseItem(page, 'Jantar Chique com Porção Minúscula', '50');
+  await openBag(page);
+  await fillPeople(page, 'Padrinho Distraído');
+  await page.getByTestId('pay').click();
+  await expect(page.getByTestId('problems')).toContainText('não cobra duas vezes');
+
+  await page.reload();
+  await fillPeople(page, 'Padrinho Atento');
+  await page.getByTestId('pay').click();
+  await expect(page.getByTestId('problems')).toContainText('pode ter sido cobrada');
+  await expect(page.getByTestId('problems')).toBeFocused();
+  await expectHealthy(page);
+  expect(sent.map(({ status }) => status)).toEqual([201, 409]);
+
+  await page.getByTestId('pay-anyway').click();
+  await expect(page.getByRole('img', { name: 'QR Code do Pix' })).toBeVisible();
+  expect(sent.map(({ status }) => status)).toEqual([201, 409, 201]);
+  expect(sent[1]?.key).toBe(sent[0]?.key);
+  expect(sent[2]?.key).not.toBe(sent[0]?.key);
+});
+
+test('Pix pago com a aba fechada: a Mochila percebe e esvazia', async ({ page, context }) => {
+  await chooseItem(page, 'Jantar Chique com Porção Minúscula', '50');
+  await openBag(page);
+  await fillPeople(page, 'Tia Ocupada');
+  await page.getByTestId('pay').click();
+  await expect(page.getByRole('heading', { name: 'Falta só o Pix' })).toBeFocused();
+  const orderId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  await page.close();
+  const confirmed = await context.request.post(`/api/dev/orders/${orderId}/confirm`);
+  expect(confirmed.status()).toBe(204);
+
+  const later = await context.newPage();
+  await later.goto('/mochila');
+  await expect(later.getByTestId('paid-notice')).toContainText('Seu pagamento caiu!');
+  await expect(later.getByRole('link', { name: 'Mochila, vazia' })).toBeVisible();
+  await expect(later.getByTestId('pay')).toBeHidden();
+  await expectHealthy(later);
+});
+
+test('Pix criado sem código: o QR Code aparece sozinho quando fica pronto', async ({ page }) => {
+  let reads = 0;
+  await page.route(/\/api\/orders(\/[\da-f-]{36})?$/, async (route) => {
+    const response = await route.fetch();
+    if (route.request().method() === 'GET') {
+      reads += 1;
+    }
+    if (reads > 2) {
+      await route.fulfill({ response });
+      return;
+    }
+    const order = (await response.json()) as object;
+    await route.fulfill({ response, json: { ...order, pix: null } });
+  });
+  await chooseItem(page, 'Jantar Chique com Porção Minúscula', '50');
+  await openBag(page);
+  await fillPeople(page, 'Tio Paciente');
+  await page.getByTestId('pay').click();
+  await expect(page.getByText('Ele aparece aqui em instantes')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'QR Code do Pix' })).toBeVisible({ timeout: 12_000 });
+});
+
+test('apelido comprido sem espaços não alarga a página', async ({ page }) => {
+  await chooseItem(page, 'Jantar Chique com Porção Minúscula', '50');
+  await openBag(page);
+  await page.getByLabel('Seu nome ou apelido').fill('W'.repeat(40));
+  await page.getByLabel(/Recado para John & Laila/).fill('K'.repeat(280));
+  // Do topo: no meio da rolagem a barra fixa pode encobrir parte de um botão, e o axe acusa o tamanho.
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await expectHealthy(page);
 });
 
 test('Overkill: a piada secreta aparece e segue até a Mochila', async ({ page }) => {

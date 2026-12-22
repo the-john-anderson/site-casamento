@@ -24,12 +24,13 @@
 .stars {
   position: absolute;
   inset: 0 0 14rem;
-  background-image:
-    radial-gradient(circle at 24px 40px, var(--md-on-surface) 2px, transparent 2.5px),
-    radial-gradient(circle at 212px 148px, var(--md-on-surface) 2px, transparent 2.5px),
-    radial-gradient(circle at 148px 24px, var(--md-primary) 2px, transparent 2.5px),
-    radial-gradient(circle at 92px 188px, var(--md-outline) 2px, transparent 2.5px),
-    radial-gradient(circle at 276px 72px, var(--md-outline) 2px, transparent 2.5px);
+  --star: from 0deg at 4px 4px, transparent 75%;
+  background:
+    conic-gradient(var(--star), var(--md-on-surface) 0) 22px 38px,
+    conic-gradient(var(--star), var(--md-on-surface) 0) 210px 146px,
+    conic-gradient(var(--star), var(--md-primary) 0) 146px 22px,
+    conic-gradient(var(--star), var(--md-outline) 0) 90px 186px,
+    conic-gradient(var(--star), var(--md-outline) 0) 274px 70px;
   background-size: 312px 296px;
 }
 

@@ -66,6 +66,14 @@ test('Press Start prende o foco, abre pelo teclado e é lembrado na sessão', as
   await expect(overlay(page)).toHaveCount(0);
 });
 
+test('em tela baixa o cenário do Press Start não passa por trás dos textos', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  const hint = await overlay(page).getByText('Toque na tela').boundingBox();
+  const scene = await overlay(page).locator('app-title-scene').boundingBox();
+  expect((hint?.y ?? Infinity) + (hint?.height ?? 0)).toBeLessThanOrEqual(scene?.y ?? 0);
+});
+
 test('Começar sem som não baixa a trilha e fica mudo na próxima visita', async ({ page }) => {
   const music = collectRequests(page, MUSIC);
   await page.goto('/');
@@ -164,8 +172,73 @@ test('com Economia de dados baixa só uma amostra dos frames', async ({ page }) 
   expect(frames.size).toBeLessThanOrEqual(14);
 });
 
+for (const path of ['/lojinha', '/mural', '/#lojinha']) {
+  test(`${path} não baixa a história que ficou para cima, e a retoma ao voltar`, async ({
+    page,
+  }) => {
+    const frames = collectRequests(page, FRAME);
+    await page.goto(path);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    await page.waitForLoadState('networkidle');
+    expect(frames.size).toBeLessThanOrEqual(12);
+
+    await scrollStory(page, 0);
+    await expect(page.locator('app-scroll-world canvas')).toHaveAttribute('data-frame', '0');
+    await expect.poll(() => frames.size).toBeGreaterThan(12);
+  });
+}
+
+test('na fonte dos títulos, o C não parece O e o 2 não parece 8', async ({ page }) => {
+  await page.goto('/');
+  const overlaps = await page.evaluate(async () => {
+    const date = document.querySelector('[data-testid="press-start"] .date');
+    if (!date) {
+      throw new Error('data não encontrada');
+    }
+    const font = `100px ${getComputedStyle(date).fontFamily}`;
+    await document.fonts.load(font);
+    const ink = (char: string): boolean[] => {
+      const context = new OffscreenCanvas(200, 200).getContext('2d');
+      if (!context) {
+        throw new Error('sem canvas');
+      }
+      context.font = font;
+      context.textAlign = 'center';
+      context.fillText(char, 100, 150);
+      const { data } = context.getImageData(0, 0, 200, 200);
+      return Array.from(
+        { length: data.length / 4 },
+        (_, pixel) => (data[pixel * 4 + 3] ?? 0) > 127,
+      );
+    };
+    // Fração da tinta que os dois desenhos têm em comum: 1 seria o mesmo desenho.
+    return ['CO', '28'].map((pair) => {
+      const [first = [], second = []] = Array.from(pair, ink);
+      const shared = first.filter((on, pixel) => on && second[pixel]).length;
+      const total = first.filter((on, pixel) => on || second[pixel]).length;
+      return { pair, overlap: shared / total };
+    });
+  });
+  expect(overlaps.filter(({ overlap }) => overlap > 0.85)).toEqual([]);
+});
+
 test.describe('movimento reduzido', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('"Pular para a lojinha" fica na primeira cena e não cobre o botão do altar', async ({
+    page,
+  }) => {
+    await start(page);
+    const skip = page.getByTestId('skip-to-shop');
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    const enter = page.getByTestId('enter-shop');
+    await enter.scrollIntoViewIfNeeded();
+    await expect(skip).not.toBeInViewport();
+    const box = await enter.boundingBox();
+    // Um clique perto da ponta direita, onde a pílula ficava por cima.
+    await enter.click({ position: { x: (box?.width ?? 0) - 24, y: (box?.height ?? 0) / 2 } });
+    await expect(shopHeading(page)).toBeFocused();
+  });
 
   test('mostra três cenas paradas, sem canvas nem sequência de frames', async ({ page }) => {
     const frames = collectRequests(page, FRAME);

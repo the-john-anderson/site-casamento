@@ -16,6 +16,18 @@
   font-size: var(--text-label);
 }
 
+/* Foco levado por código, para leitores de tela: não é um controle. */
+h1:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.no-code {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
 .trouble {
   color: var(--md-error);
 }

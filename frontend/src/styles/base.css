@@ -16,8 +16,6 @@ body {
   font-size: var(--text-body);
   line-height: var(--text-body--line-height);
   overflow-wrap: break-word;
-  /* A ligadura "fi" da fonte pixel parece um "A": "Dados fiscais" vira "Dados Ascais". */
-  font-variant-ligatures: no-common-ligatures;
 }
 
 h1,

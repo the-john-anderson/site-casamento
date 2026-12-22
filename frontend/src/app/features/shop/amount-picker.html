@@ -32,7 +32,7 @@
     @if (state().overkill()) {
       &gt;100%
     } @else {
-      {{ state().percent() }}%
+      {{ state().percent() ?? '--' }}%
     }
   </p>
 </div>

@@ -1,13 +1,21 @@
 <section class="page bag" aria-labelledby="mochila-title">
   <h1 id="mochila-title" class="text-display">Sua Mochila</h1>
 
-  @if (activeOrder.id(); as orderId) {
-    <div class="waiting">
-      <pm-icon name="alert" />
-      <p>Você já tem um pedido esperando o pagamento.</p>
-      <a pmButton variant="tonal" [routerLink]="['/pedido', orderId]">Voltar ao pedido</a>
-    </div>
-  }
+  <div role="status">
+    @if (activeOrder.id(); as orderId) {
+      <div class="waiting">
+        <pm-icon name="alert" />
+        <p>Você já tem um pedido em andamento. Se já pagou, não pague de novo.</p>
+        <a pmButton variant="tonal" [routerLink]="['/pedido', orderId]">Voltar ao pedido</a>
+      </div>
+    } @else if (paidOrderId(); as orderId) {
+      <div class="waiting" data-testid="paid-notice">
+        <pm-icon name="check" />
+        <p>Seu pagamento caiu! Os presentes daquele pedido já saíram da Mochila.</p>
+        <a pmButton variant="tonal" [routerLink]="['/pedido', orderId]">Ver o pedido</a>
+      </div>
+    }
+  </div>
 
   @if (mochila.restored() && mochila.isEmpty()) {
     <pm-pixel-frame class="empty">

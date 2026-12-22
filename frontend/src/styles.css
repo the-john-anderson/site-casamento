@@ -1,8 +1,8 @@
 @layer theme, base, components, utilities;
 
-@import '@fontsource-variable/pixelify-sans/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import 'tailwindcss';
+@import './styles/fonts.css';
 @import './styles/tokens.css';
 @import './styles/theme.css';
 @import './styles/base.css' layer(base);
