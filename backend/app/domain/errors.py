@@ -15,6 +15,8 @@ class DomainError(Exception):
     def __init__(self, detail: str | None = None, *, errors: tuple[FieldError, ...] = ()) -> None:
         self.detail: str = detail or self.default_detail
         self.errors: tuple[FieldError, ...] = errors
+        # Só é `True` com a certeza de que nem este envio nem o pedido da chave foram cobrados. `False` é "não se sabe".
+        self.not_charged: bool = False
         super().__init__(self.detail)
 
 
@@ -70,6 +72,10 @@ class PaymentDeclinedError(DomainError):
     default_detail: ClassVar[str] = "O cartão foi recusado. Confira os dados ou tente outro cartão, ou o Pix."
 
 
+class PayerRejectedError(PaymentDeclinedError):
+    """O gateway recusou os dados do pagador antes de receber qualquer cobrança."""
+
+
 class PaymentUnavailableError(DomainError):
     """O gateway falhou. `charge_possible` diz se a cobrança pode ter sido criada mesmo assim."""
 
@@ -92,9 +98,10 @@ class RateLimitedError(DomainError):
     slug: ClassVar[str] = "rate-limited"
     default_detail: ClassVar[str] = "Calma, treinador! Muitas tentativas seguidas. Espere um pouco e tente de novo."
 
-    def __init__(self, detail: str | None = None, *, retry_after: int = 60) -> None:
+    def __init__(self, detail: str | None = None, *, retry_after: int = 60, not_charged: bool = False) -> None:
         super().__init__(detail)
         self.retry_after: int = retry_after
+        self.not_charged: bool = not_charged
 
 
 class PayloadTooLargeError(DomainError):

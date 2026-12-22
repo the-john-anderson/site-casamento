@@ -14,7 +14,12 @@ from typing import TYPE_CHECKING, Final
 import httpx
 from pydantic import BaseModel, SecretStr, TypeAdapter, ValidationError
 
-from app.domain.errors import PaymentAmbiguousError, PaymentDeclinedError, PaymentUnavailableError
+from app.domain.errors import (
+    PayerRejectedError,
+    PaymentAmbiguousError,
+    PaymentDeclinedError,
+    PaymentUnavailableError,
+)
 from app.domain.models import CardPayment, Charge, Order, PaymentCapabilities, PaymentMethod, PixCode, PlaceOrder
 from app.infra.json_body import encode_json
 from app.infra.payments.asaas_schemas import (
@@ -116,7 +121,7 @@ class AsaasPaymentGateway:
         codes = _error_codes(response)
         _log_failure("customers", f"{response.status_code} {codes}")
         if response.status_code == HTTPStatus.BAD_REQUEST and _PAYER_ERROR.search(codes):
-            raise PaymentDeclinedError(_BAD_PAYER)
+            raise PayerRejectedError(_BAD_PAYER)
         raise PaymentUnavailableError
 
     async def _create_payment(

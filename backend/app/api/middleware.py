@@ -2,6 +2,7 @@
 
 import time
 from typing import TYPE_CHECKING, Final, cast
+from uuid import UUID
 
 from starlette.datastructures import Headers, MutableHeaders
 
@@ -18,6 +19,8 @@ from app.infra.request_context import (
 from app.infra.security.client_ip import rate_limit_key
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
     from app.api.services import ClientIpResolver, RateLimits
@@ -88,26 +91,40 @@ class SecurityHeadersMiddleware:
 class RateLimitMiddleware:
     """Responde 429 antes de ler o corpo."""
 
-    def __init__(self, app: ASGIApp, *, limits: RateLimits) -> None:
+    def __init__(
+        self, app: ASGIApp, *, limits: RateLimits, is_known_uncharged: Callable[[UUID], Awaitable[bool]]
+    ) -> None:
         self._app: ASGIApp = app
         self._limits: RateLimits = limits
+        self._is_known_uncharged: Callable[[UUID], Awaitable[bool]] = is_known_uncharged
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        retry_after = self._check(scope) if scope["type"] == "http" else None
-        if retry_after is None:
+        refusal = await self._check(scope) if scope["type"] == "http" else None
+        if refusal is None:
             await self._app(scope, receive, send)
             return
-        await domain_problem(RateLimitedError(retry_after=retry_after))(scope, receive, send)
+        await domain_problem(refusal)(scope, receive, send)
 
-    def _check(self, scope: Scope) -> int | None:
+    async def _check(self, scope: Scope) -> RateLimitedError | None:
         context = current_request_context()
         if context is None or context.path in _UNLIMITED_PATHS:
             return None
         key = rate_limit_key(context.client_ip)
-        retry_after = self._limits.requests.hit(key)
-        if retry_after is None and scope["method"] == "POST" and context.path == _ORDERS_PATH:
-            retry_after = self._limits.orders.hit(key)
-        return retry_after
+        if (wait := self._limits.requests.hit(key)) is not None:
+            # Aqui não se consulta o banco: este limite existe para que uma enxurrada custe quase nada.
+            return RateLimitedError(retry_after=wait)
+        if scope["method"] != "POST" or context.path != _ORDERS_PATH:
+            return None
+        if (wait := self._limits.orders.hit(key)) is None:
+            return None
+        return RateLimitedError(retry_after=wait, not_charged=await self._was_not_charged(scope))
+
+    async def _was_not_charged(self, scope: Scope) -> bool:
+        try:
+            idempotency_key = UUID(Headers(scope=scope).get("idempotency-key", ""))
+        except ValueError:
+            return False
+        return await self._is_known_uncharged(idempotency_key)
 
 
 class BodyLimitMiddleware:

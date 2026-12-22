@@ -87,8 +87,25 @@ describe('checkout da Mochila', () => {
     return request;
   }
 
-  async function fail(request: TestRequest, slug: string, status: number): Promise<void> {
-    request.flush(problemJson(slug, status), { status, statusText: 'Erro' });
+  async function fail(
+    request: TestRequest,
+    slug: string,
+    status: number,
+    extra: object = {},
+  ): Promise<void> {
+    request.flush(problemJson(slug, status, extra), { status, statusText: 'Erro' });
+    await settle();
+  }
+
+  const installments = (): HTMLSelectElement => queryAs('#parcelas', HTMLSelectElement);
+  const installmentCounts = (selector = 'option'): readonly number[] =>
+    Array.from(installments().querySelectorAll<HTMLOptionElement>(selector), ({ value }) =>
+      Number(value),
+    );
+
+  async function chooseInstallments(count: number): Promise<void> {
+    installments().value = String(count);
+    installments().dispatchEvent(new Event('change'));
     await settle();
   }
 
@@ -313,6 +330,126 @@ describe('checkout da Mochila', () => {
     await settle();
   });
 
+  it('cartão fora do ar sem cobrar: o Pix segue direto, com chave nova', async () => {
+    await open();
+    await chooseCard();
+    await fill({ nickname: 'Tia', ...PAYER, ...CARD });
+    await pay();
+    const card = http.expectOne('/api/orders');
+    await fail(card, 'payment-unavailable', 503, { not_charged: true });
+    expect(problems().textContent).toContain('Nada foi cobrado');
+    expect(problems().textContent).not.toContain('não cobra duas vezes');
+    expect(TestBed.inject(PaymentAttemptStore).unresolved()).toBe(false);
+
+    problems().querySelector<HTMLButtonElement>('button')?.click();
+    await settle();
+    expect(root.querySelector('[data-testid=unresolved]')).toBeNull();
+    await pay();
+    const pix = http.expectOne('/api/orders');
+    expect(bodyOf(pix)['payment']).toEqual({ method: 'pix' });
+    expect(keyOf(pix)).not.toBe(keyOf(card));
+    pix.flush(orderJson);
+    await settle();
+  });
+
+  it('cartão em pausa sem cobrar: editar o pedido usa chave nova', async () => {
+    await open();
+    await chooseCard();
+    await fill({ nickname: 'Tia', ...PAYER, ...CARD });
+    await pay();
+    const paused = http.expectOne('/api/orders');
+    await fail(paused, 'rate-limited', 429, { not_charged: true });
+    expect(problems().textContent).toContain('Muitas tentativas seguidas');
+    expect(problems().textContent).not.toContain('não cobra duas vezes');
+    await fill({ nickname: 'Tio' });
+    await pay();
+    const next = http.expectOne('/api/orders');
+    expect(keyOf(next)).not.toBe(keyOf(paused));
+    next.flush(orderJson);
+    await settle();
+  });
+
+  it('not_charged também resolve a dúvida de um envio anterior com a mesma chave', async () => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    const lost = await loseAnswer();
+    await pay();
+    const settled = http.expectOne('/api/orders');
+    expect(keyOf(settled)).toBe(keyOf(lost));
+    await fail(settled, 'payment-unavailable', 503, { not_charged: true });
+    expect(TestBed.inject(PaymentAttemptStore).unresolved()).toBe(false);
+  });
+
+  it.each([
+    ['payment-unavailable', 503],
+    ['rate-limited', 429],
+  ])('%s sem not_charged é dúvida: a chave fica', async (slug, status) => {
+    await open();
+    await fill({ nickname: 'Tia', ...PAYER });
+    await pay();
+    const first = http.expectOne('/api/orders');
+    await fail(first, slug, status);
+    expect(problems().textContent).toContain('não cobra duas vezes');
+    expect(problems().textContent).not.toContain('Nada foi cobrado');
+    await fill({ nickname: 'Tio' });
+    await pay();
+    const second = http.expectOne('/api/orders');
+    expect(keyOf(second)).toBe(keyOf(first));
+    second.flush(orderJson);
+    await settle();
+  });
+
+  it('sem número, as parcelas acima de 12x aparecem como só Visa e Mastercard', async () => {
+    await open();
+    await chooseCard();
+    expect(query('.methods').textContent).toContain('Até 12x sem juros, 21x no Visa e Mastercard');
+    expect(installmentCounts()).toHaveLength(21);
+    const group = queryAs('#parcelas optgroup', HTMLOptGroupElement);
+    expect(group.label).toBe('Só Visa e Mastercard');
+    expect(installmentCounts('optgroup option')).toEqual([13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  });
+
+  it('outra bandeira: volta para 12x, avisa e só muda de novo por escolha', async () => {
+    await open();
+    await chooseCard();
+    const { 'card-number': visa, ...rest } = CARD;
+    await fill({ nickname: 'Tia', ...PAYER, ...rest });
+    await chooseInstallments(18);
+    const notice = (): string => query('.installments [role=status]').textContent.trim();
+    expect(notice()).toBe('');
+
+    await fill({ 'card-number': '378282246310005' });
+    expect(installmentCounts()).toHaveLength(12);
+    expect(installments().value).toBe('12');
+    expect(notice()).toBe('Acima de 12x, só Visa e Mastercard. Trocamos 18x por 12x.');
+
+    await fill({ 'card-number': visa });
+    expect(installmentCounts()).toHaveLength(21);
+    expect(installments().value).toBe('12');
+    expect(notice()).not.toBe('');
+
+    await chooseInstallments(21);
+    expect(notice()).toBe('');
+    await pay();
+    const request = http.expectOne('/api/orders');
+    expect(bodyOf(request)['payment']).toMatchObject({ installments: 21 });
+    request.flush({ ...orderJson, method: 'credit_card', pix: null });
+    await settle();
+  });
+
+  it('total menor: a parcela que não cabe mais vira a maior possível, com aviso', async () => {
+    await open();
+    await chooseCard();
+    await chooseInstallments(18);
+    TestBed.inject(MochilaStore).put('sofa-soneca', cents(3000));
+    await settle();
+    expect(installments().value).toBe('6');
+    expect(query('.installments [role=status]').textContent).toContain(
+      'O total mudou e não cabe mais em 18x. Trocamos por 6x.',
+    );
+  });
+
   it('segura a saída da página só enquanto o envio está no ar', async () => {
     const leave = (): boolean => {
       const event = new Event('beforeunload', { cancelable: true });
@@ -384,10 +521,7 @@ describe('checkout da Mochila', () => {
     await open();
     await chooseCard();
     await fill({ nickname: 'Tia', ...PAYER, ...CARD });
-    const select = queryAs('#parcelas', HTMLSelectElement);
-    select.value = '3';
-    select.dispatchEvent(new Event('change'));
-    await settle();
+    await chooseInstallments(3);
     await pay();
     const first = http.expectOne('/api/orders');
     expect(bodyOf(first)['payment']).toEqual({

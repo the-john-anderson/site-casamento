@@ -28,6 +28,7 @@ async def test_health_ready_and_catalog(client: httpx.AsyncClient, world: World)
     catalog = await client.get("/api/catalog")
     assert '"max_order_total":"50000.00"' in catalog.text
     assert '"min_charge":"5.00"' in catalog.text
+    assert '"max_installments":21,"max_installments_other_brands":12' in catalog.text
     assert catalog.headers["x-content-type-options"] == "nosniff"
     await world.database.close()
     assert (await client.get("/api/ready")).status_code == 503

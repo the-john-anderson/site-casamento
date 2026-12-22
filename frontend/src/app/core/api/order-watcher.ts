@@ -154,8 +154,7 @@ class ActiveWatch implements OrderWatch {
       const status = readStatus(event.data);
       if (status !== null && status !== this.orderState()?.status) {
         void this.refreshAfterEvent(status);
-      }
-      if (this.isMissingPixCode()) {
+      } else if (this.needsMoreThanStatus()) {
         this.schedulePoll();
       }
     });
@@ -177,6 +176,8 @@ class ActiveWatch implements OrderWatch {
     if (!this.isStopped() && isFinalStatus(status)) {
       this.closeStream();
       this.startPolling();
+    } else if (this.needsMoreThanStatus()) {
+      this.schedulePoll();
     }
   }
 
@@ -193,7 +194,7 @@ class ActiveWatch implements OrderWatch {
     this.setTimer(
       () => {
         void this.refresh().then(() => {
-          if (this.modeState() === 'polling' || this.isMissingPixCode()) {
+          if (this.modeState() === 'polling' || this.needsMoreThanStatus()) {
             this.schedulePoll();
           }
         });
@@ -202,14 +203,17 @@ class ActiveWatch implements OrderWatch {
     );
   }
 
-  /** O SSE só traz o status: o código que faltou na criação do pedido vem da consulta. */
-  private isMissingPixCode(): boolean {
+  /**
+   * O SSE só traz o status. O pedido, se nenhuma consulta deu certo ainda, e o código do Pix que
+   * faltou na criação só vêm da consulta.
+   */
+  private needsMoreThanStatus(): boolean {
+    if (this.isStopped()) {
+      return false;
+    }
     const order = this.orderState();
     return (
-      !this.isStopped() &&
-      order?.status === 'pending' &&
-      order.method === 'pix' &&
-      order.pix === null
+      order === null || (order.status === 'pending' && order.method === 'pix' && order.pix === null)
     );
   }
 

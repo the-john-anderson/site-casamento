@@ -113,6 +113,9 @@ def test_errors_carry_what_the_layers_above_read() -> None:
     assert RateLimitedError().retry_after == 60
     limited = RateLimitedError("Calma.", retry_after=7)
     assert (limited.detail, limited.retry_after) == ("Calma.", 7)
+    # Sem dizer nada, ninguém pode concluir que não houve cobrança.
+    assert [error.not_charged for error in (NotFoundError(), unavailable, limited)] == [False] * 3
+    assert RateLimitedError(not_charged=True).not_charged
     delivery = EmailDeliveryError("http_500", retryable=True)
     assert (delivery.reason, str(delivery), delivery.retryable) == ("http_500", "http_500", True)
 
@@ -150,20 +153,20 @@ def test_paying_at_once_has_no_installment_rules(capabilities: PaymentCapabiliti
 
 def test_installment_errors_point_to_the_field(capabilities: PaymentCapabilities) -> None:
     amex = _json_fields(CardFactory.build(), number="378282246310005", cvv="1234")
-    extended = capabilities.model_copy(update={"max_installments": 21})
+    capped = capabilities.model_copy(update={"max_installments": 12})
     with_amex = {
         count: CardPaymentFactory.build(installments=count, card=Card.model_validate(amex)) for count in (12, 13)
     }
-    check_installments(Decimal("5000.00"), with_amex[12], capabilities=extended)
+    check_installments(Decimal("5000.00"), with_amex[12], capabilities=capabilities)
     cases = (
-        ("5000.00", CardPaymentFactory.build(installments=13), capabilities, "O parcelamento vai até 12x."),
+        ("5000.00", CardPaymentFactory.build(installments=13), capped, "O parcelamento vai até 12x."),
         (
             "9.99",
             CardPaymentFactory.build(installments=2),
             capabilities,
             "Cada parcela precisa ter pelo menos R$ 5,00.",
         ),
-        ("5000.00", with_amex[13], extended, "Acima de 12x, só com Visa ou Mastercard."),
+        ("5000.00", with_amex[13], capabilities, "Acima de 12x, só com Visa ou Mastercard."),
     )
     for total, payment, allowed, text in cases:
         with pytest.raises(InstallmentsInvalidError) as caught:

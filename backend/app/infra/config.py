@@ -133,7 +133,7 @@ class Settings(BaseSettings):
     payment_provider: Literal["mock", "asaas"] = "mock"
     payment_min_charge: Money = Decimal("5.00")
     payment_min_installment: Money = Decimal("5.00")
-    payment_max_installments: Annotated[int, Field(ge=1, le=MAX_INSTALLMENTS)] = 12
+    payment_max_installments: Annotated[int, Field(ge=1, le=MAX_INSTALLMENTS)] = MAX_INSTALLMENTS
     asaas_base_url: Annotated[str, StringConstraints(pattern=r"^https?://[\w.:-]+$")] = "https://api-sandbox.asaas.com"
     asaas_api_key: HeaderSecret | None = None
     asaas_webhook_token: HeaderSecret = Field(default_factory=_random_secret)

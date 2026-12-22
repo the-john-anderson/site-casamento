@@ -94,6 +94,7 @@ def problem_response(
     status: int | None = None,
     errors: Sequence[FieldError] = (),
     headers: Mapping[str, str] | None = None,
+    not_charged: bool = False,
 ) -> JSONResponse:
     context = current_request_context()
     code = status or STATUS_BY_SLUG.get(slug, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -108,12 +109,16 @@ def problem_response(
     }
     if errors:
         content["errors"] = [{"field": error.field, "message": error.message} for error in errors]
+    if not_charged:
+        content["not_charged"] = True
     return JSONResponse(content, status_code=code, headers=headers, media_type=PROBLEM_MEDIA_TYPE)
 
 
 def domain_problem(error: DomainError) -> JSONResponse:
     headers = {"Retry-After": str(error.retry_after)} if isinstance(error, RateLimitedError) else None
-    return problem_response(error.slug, error.detail, errors=error.errors, headers=headers)
+    return problem_response(
+        error.slug, error.detail, errors=error.errors, headers=headers, not_charged=error.not_charged
+    )
 
 
 def field_errors(details: Sequence[Mapping[str, object]]) -> tuple[FieldError, ...]:

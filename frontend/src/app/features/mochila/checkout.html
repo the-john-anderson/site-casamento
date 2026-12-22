@@ -142,10 +142,13 @@
                 } @else {
                   <strong>Cartão de crédito</strong>
                   <small>
-                    @if (installmentChoices().length > 1) {
-                      Até {{ installmentChoices().length }}x sem juros
-                    } @else {
+                    @if (longestPlan() === 1) {
                       À vista
+                    } @else if (longestPlan() > longestCommonPlan()) {
+                      Até {{ longestCommonPlan() }}x sem juros, {{ longestPlan() }}x no Visa e
+                      Mastercard
+                    } @else {
+                      Até {{ longestPlan() }}x sem juros
                     }
                   </small>
                 }
@@ -221,12 +224,22 @@
             <div class="installments">
               <label for="parcelas">Parcelas</label>
               <select id="parcelas" (change)="chooseInstallments($event)">
-                @for (choice of installmentChoices(); track choice.count) {
+                @for (choice of commonChoices(); track choice.count) {
                   <option [value]="choice.count" [selected]="choice.count === installments()">
                     {{ choice.label }}
                   </option>
                 }
+                @if (extendedChoices().length > 0) {
+                  <optgroup label="Só Visa e Mastercard">
+                    @for (choice of extendedChoices(); track choice.count) {
+                      <option [value]="choice.count" [selected]="choice.count === installments()">
+                        {{ choice.label }}
+                      </option>
+                    }
+                  </optgroup>
+                }
               </select>
+              <p role="status">{{ installmentsNotice() }}</p>
             </div>
             <p class="promise">
               Os dados do cartão vão direto para o processador do pagamento e somem daqui depois do

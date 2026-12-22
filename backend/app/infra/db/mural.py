@@ -26,11 +26,9 @@ class SqliteMuralRepository:
     def __init__(self, database: Database) -> None:
         self._database: Database = database
 
-    async def hall_of_fame(self, *, limit: int) -> tuple[MuralEntry, ...]:
-        condition = (
-            f"{_VISIBLE} AND o.immortal_tier <> 'none' ORDER BY o.immortal_tier = 'legendary' DESC, m.id DESC LIMIT :n"
-        )
-        return _to_public(await self._fetch(condition, {"n": limit}))
+    async def hall_of_fame(self) -> tuple[MuralEntry, ...]:
+        condition = f"{_VISIBLE} AND o.immortal_tier <> 'none' ORDER BY o.immortal_tier = 'legendary' DESC, m.id DESC"
+        return _to_public(await self._fetch(condition, {}))
 
     async def common_entries(self, *, before: UUID | None, limit: int) -> tuple[MuralEntry, ...]:
         condition = (

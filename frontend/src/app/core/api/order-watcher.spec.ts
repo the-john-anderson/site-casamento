@@ -96,6 +96,41 @@ describe('OrderWatcher', () => {
     expect(source().readyState).not.toBe(FakeEventSource.CLOSED);
   });
 
+  it('Pix sem código: consulta com o SSE no ar mesmo se a primeira consulta falhou', async () => {
+    getOrder
+      .mockRejectedValueOnce(new ApiError('network', 'Caiu.'))
+      .mockResolvedValue({ ...order('pending'), pix: null });
+    const watch = start();
+    await vi.advanceTimersByTimeAsync(0);
+    source().emitStatus('pending');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.order()?.pix).toBeNull();
+    expect(getOrder).toHaveBeenCalledTimes(2);
+
+    getOrder.mockResolvedValue(order('pending'));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(watch.mode()).toBe('live');
+    expect(watch.order()?.pix?.copy_paste).toBe('000201');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 5);
+    expect(getOrder).toHaveBeenCalledTimes(3);
+  });
+
+  it('com o SSE no ar, insiste até conhecer o pedido e então para', async () => {
+    getOrder.mockRejectedValue(new ApiError('network', 'Caiu.'));
+    const watch = start();
+    await vi.advanceTimersByTimeAsync(0);
+    source().emitStatus('pending');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(watch.order()).toBeNull();
+    expect(getOrder).toHaveBeenCalledTimes(3);
+
+    getOrder.mockResolvedValue(order('pending'));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 5);
+    expect(watch.order()?.status).toBe('pending');
+    expect(watch.mode()).toBe('live');
+    expect(getOrder).toHaveBeenCalledTimes(4);
+  });
+
   it('cartão pendente não tem código para esperar', async () => {
     getOrder.mockResolvedValue({ ...order('pending'), method: 'credit_card', pix: null });
     start();

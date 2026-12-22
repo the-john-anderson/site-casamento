@@ -25,7 +25,9 @@ OrderId = NewType("OrderId", UUID)
 MuralEntryId = NewType("MuralEntryId", UUID)
 OutboxId = NewType("OutboxId", UUID)
 
+# O Asaas aceita até 21 parcelas em Visa e Mastercard e até 12 nas outras bandeiras.
 MAX_INSTALLMENTS: Final = 21
+MAX_INSTALLMENTS_OTHER_BRANDS: Final = 12
 # Teto do texto cru, antes da normalização; o limite real (280/40) é contado depois dela.
 _RAW_TEXT_MAX: Final = 2000
 _CATALOG_SIZE: Final = range(12, 17)
@@ -346,6 +348,12 @@ class Order(DomainModel):
         return self.gifts_total + self.immortal_total
 
     @property
+    def is_known_uncharged(self) -> bool:
+        """Com certeza nada foi cobrado. Um webhook que pagou ou estornou o pedido desmente a recusa do gateway."""
+        contradicted = self.status in {OrderStatus.PAID, OrderStatus.REFUNDED}
+        return self.charge_state is ChargeState.NOT_CHARGED and not contradicted
+
+    @property
     def lacks_pix_code(self) -> bool:
         """Falta o QR Code de uma cobrança Pix que existe ou pode existir."""
         return (
@@ -389,6 +397,7 @@ class PaymentCapabilities(DomainModel):
     min_charge: Money
     min_installment: Money
     max_installments: Annotated[int, Field(ge=1, le=MAX_INSTALLMENTS)]
+    max_installments_other_brands: Annotated[int, Field(ge=1, le=MAX_INSTALLMENTS_OTHER_BRANDS)]
     sandbox: bool
 
 

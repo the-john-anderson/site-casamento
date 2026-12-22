@@ -7,6 +7,7 @@ import {
   type ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -26,6 +27,8 @@ import { OrderDraftStore } from '../../core/state/order-draft.store';
 import { type PaymentAttempt, PaymentAttemptStore } from '../../core/state/payment-attempt.store';
 import { Button, Icon, TextField } from '../../shared';
 import {
+  type CardBrand,
+  cardBrand,
   maskCardNumber,
   maskCpf,
   maskCvv,
@@ -42,7 +45,7 @@ import {
   toPaymentFields,
 } from './checkout-form';
 import { InputMask } from './input-mask';
-import { installmentOptions } from './installments';
+import { type InstallmentOption, installmentOptions, loweredNotice } from './installments';
 import { TierPicker } from './tier-picker';
 
 interface Failure {
@@ -53,12 +56,21 @@ interface Failure {
   readonly conflict: PaymentAttempt | null;
 }
 
+interface InstallmentPlan {
+  readonly count: number;
+  /** Por que a escolha do convidado foi trocada, ou vazio. */
+  readonly notice: string;
+}
+
 interface SummaryEntry {
   readonly message: string;
   readonly field: ReadonlyFieldTree<unknown> | null;
 }
 
-/** O servidor devolve estes antes de reservar a chave: este envio não cobrou nada. */
+/**
+ * O servidor devolve estes antes de reservar a chave: este envio não cobrou nada. `rate-limited`
+ * fica de fora porque também sai depois da reserva: nele, e no 503, só vale `not_charged`.
+ */
 const REFUSED_BEFORE_CHARGE: ReadonlySet<ApiErrorKind> = new Set<ApiErrorKind>([
   'validation',
   'unknown-item',
@@ -69,7 +81,6 @@ const REFUSED_BEFORE_CHARGE: ReadonlySet<ApiErrorKind> = new Set<ApiErrorKind>([
   'installments-invalid',
   'idempotency-key-missing',
   'payload-too-large',
-  'rate-limited',
 ]);
 const SAFE_RETRY =
   'Fique nesta página e toque em pagar de novo sem mudar nada: se o pedido já entrou, a gente reconhece e não cobra duas vezes.';
@@ -124,15 +135,37 @@ export class Checkout {
   protected readonly method = computed(() => this.model().method);
   protected readonly sending = computed(() => this.form().submitting());
 
-  protected readonly installmentChoices = computed(() => {
-    const payment = this.payment();
-    return payment ? installmentOptions(this.draft.total(), payment) : [];
-  });
-  private readonly wantedInstallments = signal(1);
-  /** Se o total cair e a parcela escolhida deixar de existir, vale a maior que sobrou. */
-  protected readonly installments = computed(() =>
-    Math.min(this.wantedInstallments(), Math.max(1, this.installmentChoices().length)),
+  private readonly brand = computed(() => cardBrand(this.model().card.number));
+  /** O que o total permite, antes de saber a bandeira. */
+  private readonly possibleInstallments = computed(() => this.installmentsFor(null));
+  protected readonly longestPlan = computed(() => this.possibleInstallments().length);
+  protected readonly longestCommonPlan = computed(
+    () => this.possibleInstallments().filter(({ extended }) => !extended).length,
   );
+  private readonly installmentChoices = computed(() => this.installmentsFor(this.brand()));
+  protected readonly commonChoices = computed(() =>
+    this.installmentChoices().filter(({ extended }) => !extended),
+  );
+  protected readonly extendedChoices = computed(() =>
+    this.installmentChoices().filter(({ extended }) => extended),
+  );
+  /**
+   * Se a parcela escolhida deixar de existir, vale a maior que sobrou, com aviso. Ela não volta
+   * sozinha: o convidado confere e escolhe de novo se quiser.
+   */
+  private readonly plan = linkedSignal<number, InstallmentPlan>({
+    source: () => Math.max(1, this.installmentChoices().length),
+    computation: (most, previous) => {
+      const plan = previous?.value ?? { count: 1, notice: '' };
+      if (plan.count <= most) {
+        return plan;
+      }
+      const reason = untracked(this.longestPlan) > most ? 'brand' : 'total';
+      return { count: most, notice: loweredNotice(plan.count, most, reason) };
+    },
+  });
+  protected readonly installments = computed(() => this.plan().count);
+  protected readonly installmentsNotice = computed(() => this.plan().notice);
 
   protected readonly failure = signal<Failure | null>(null);
   /** Lembrete de uma tentativa sem resposta, de antes de recarregar ou de trocar a forma de pagar. */
@@ -189,7 +222,7 @@ export class Checkout {
 
   protected chooseInstallments(event: Event): void {
     if (event.target instanceof HTMLSelectElement) {
-      this.wantedInstallments.set(Number(event.target.value));
+      this.plan.set({ count: Number(event.target.value), notice: '' });
     }
   }
 
@@ -252,8 +285,10 @@ export class Checkout {
   ): readonly ServerProblem[] {
     const { mapped, rest } = mapServerErrors(this.form, error.fieldErrors);
     if (error.kind === 'payment-declined') {
-      this.attempts.declined(attempt);
+      this.attempts.notCharged(attempt);
       this.clearCard();
+    } else if (error.notCharged) {
+      this.attempts.notCharged(attempt);
     } else if (REFUSED_BEFORE_CHARGE.has(error.kind)) {
       this.attempts.refused(attempt);
     } else {
@@ -263,6 +298,11 @@ export class Checkout {
       this.failure.set(toFailure(error, rest, attempt, method));
     }
     return mapped;
+  }
+
+  private installmentsFor(brand: CardBrand | null): readonly InstallmentOption[] {
+    const payment = this.payment();
+    return payment ? installmentOptions(this.draft.total(), payment, brand) : [];
   }
 
   private buildOrder(): OrderRequest {
@@ -319,8 +359,8 @@ function toFailure(
 ): Failure {
   const messages = details.length > 0 ? details : [error.message];
   const plain = { offerPix: false, conflict: null };
+  const isCard = method === 'credit_card';
   if (error.kind === 'payment-declined') {
-    const isCard = method === 'credit_card';
     return {
       ...plain,
       title: isCard ? 'O cartão usou Esquiva!' : 'O banco não aceitou os dados',
@@ -340,16 +380,28 @@ function toFailure(
       conflict: attempt,
     };
   }
-  if (!REFUSED_BEFORE_CHARGE.has(error.kind)) {
-    return { ...plain, title: 'O pedido não respondeu', messages: [...messages, SAFE_RETRY] };
-  }
   if (error.kind === 'rate-limited') {
     const seconds = error.retryAfterSeconds;
     return {
       ...plain,
       title: 'Muitas tentativas seguidas',
-      messages: seconds === null ? messages : [...messages, `Tente de novo em ${seconds} s.`],
+      messages: [
+        ...messages,
+        ...(seconds === null ? [] : [`Tente de novo em ${seconds} s.`]),
+        ...(error.notCharged ? [] : [SAFE_RETRY]),
+      ],
     };
+  }
+  if (error.notCharged) {
+    return {
+      ...plain,
+      title: 'O pagamento não foi feito',
+      messages: [...messages, 'Nada foi cobrado e sua Mochila continua cheia.'],
+      offerPix: isCard,
+    };
+  }
+  if (!REFUSED_BEFORE_CHARGE.has(error.kind)) {
+    return { ...plain, title: 'O pedido não respondeu', messages: [...messages, SAFE_RETRY] };
   }
   return { ...plain, title: 'Não deu para fechar o pedido', messages };
 }

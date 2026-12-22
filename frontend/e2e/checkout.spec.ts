@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 const CPF = '52998224725';
 const APPROVED_CARD = '4111111111111111';
 const DECLINED_CARD = '4000000000000002';
+const AMEX_CARD = '378282246310005';
 
 async function expectHealthy(page: Page): Promise<void> {
   const overflow = await page.evaluate(
@@ -125,6 +126,65 @@ test('cartão aprovado em 3 vezes', async ({ page }) => {
   await expectHealthy(page);
   await page.getByTestId('pay').click();
   await confirmPayment(page);
+});
+
+test('acima de 12x só com Visa ou Mastercard, e o Visa fecha em 21 vezes', async ({ page }) => {
+  await chooseItem(page, 'Teclado Mecânico do Divórcio', '300');
+  await openBag(page);
+  await fillPeople(page, 'Tio Parcelado');
+  await page.getByText('Cartão de crédito').click();
+  const select = page.getByLabel('Parcelas');
+  await expect(select.locator('optgroup')).toHaveAttribute('label', 'Só Visa e Mastercard');
+  await select.selectOption('18');
+
+  await page.getByLabel('Número do cartão').pressSequentially(AMEX_CARD);
+  await expect(select).toHaveValue('12');
+  await expect(select.locator('option')).toHaveCount(12);
+  await expect(page.getByText('Trocamos 18x por 12x')).toBeVisible();
+  await expectHealthy(page);
+
+  await page.getByLabel('Número do cartão').fill('');
+  await fillCard(page, APPROVED_CARD);
+  await select.selectOption('21');
+  await page.getByTestId('pay').click();
+  await confirmPayment(page);
+});
+
+test('cartão fora do ar sem cobrar: o Pix segue direto, sem alarme', async ({ page }) => {
+  const keys: (string | undefined)[] = [];
+  await page.route('**/api/orders', async (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    if (keys.length > 1) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        type: 'urn:pokemart:error:payment-unavailable',
+        title: 'Pagamento indisponível',
+        status: 503,
+        detail: 'O caixa da lojinha está fora do ar.',
+        instance: '/api/orders',
+        request_id: 'e2e',
+        trace_id: 'e2e',
+        not_charged: true,
+      }),
+    });
+  });
+  await chooseItem(page, 'Jantar Chique com Porção Minúscula', '50');
+  await openBag(page);
+  await fillPeople(page, 'Tia Sem Susto');
+  await page.getByText('Cartão de crédito').click();
+  await fillCard(page, APPROVED_CARD);
+  await page.getByTestId('pay').click();
+  await expect(page.getByTestId('problems')).toContainText('Nada foi cobrado');
+  await page.getByRole('button', { name: 'Trocar para Pix' }).click();
+  await expect(page.getByTestId('unresolved')).toBeHidden();
+  await page.getByTestId('pay').click();
+  await expect(page.getByRole('img', { name: 'QR Code do Pix' })).toBeVisible();
+  expect(new Set(keys).size).toBe(2);
 });
 
 test('cartão recusado: nada se perde e dá para trocar por Pix', async ({ page }) => {

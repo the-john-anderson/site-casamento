@@ -1,4 +1,5 @@
 import {
+  cardBrand,
   isExpired,
   isValidCardNumber,
   isValidCpf,
@@ -58,6 +59,45 @@ describe('dígitos verificadores', () => {
     ['4242', false],
   ])('cartão %s: %s', (number, valid) => {
     expect(isValidCardNumber(number)).toBe(valid);
+  });
+
+  it.each([
+    ['', null],
+    ['4', 'visa'],
+    ['4111 1111 1111 1111', 'visa'],
+    ['4011 77', 'visa'],
+    ['4011 78', 'other'],
+    ['4312 74', 'other'],
+    ['4389 35', 'other'],
+    ['4514 16', 'other'],
+    ['4573 93', 'other'],
+    ['4576 32', 'other'],
+    ['4576 33', 'visa'],
+    ['5', null],
+    ['50', 'other'],
+    ['51', 'mastercard'],
+    ['5555 5555 5555 4444', 'mastercard'],
+    ['56', 'other'],
+    ['2', null],
+    ['21', 'other'],
+    ['22', null],
+    ['222', null],
+    ['2220', 'other'],
+    ['2221', 'mastercard'],
+    ['223', 'mastercard'],
+    ['23', 'mastercard'],
+    ['26', 'mastercard'],
+    ['27', null],
+    ['271', 'mastercard'],
+    ['272', null],
+    ['2720', 'mastercard'],
+    ['2721', 'other'],
+    ['273', 'other'],
+    ['28', 'other'],
+    ['3', 'other'],
+    ['6', 'other'],
+  ])('bandeira de "%s": %s', (number, brand) => {
+    expect(cardBrand(number)).toBe(brand);
   });
 
   it.each([

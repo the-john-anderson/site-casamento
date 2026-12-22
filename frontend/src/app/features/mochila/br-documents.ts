@@ -91,6 +91,24 @@ export function isValidCardNumber(text: string): boolean {
   return sum % 10 === 0;
 }
 
+export type CardBrand = 'visa' | 'mastercard' | 'other';
+
+/** Prefixos da Elo com cara de Visa. */
+const ELO_LIKE_VISA = /^(?:40117[89]|431274|438935|451416|457393|45763[12])/;
+
+/** Pelos primeiros dígitos, enquanto se digita. `null` até dar para saber. */
+export function cardBrand(text: string): CardBrand | null {
+  const digits = digitsOf(text);
+  if (digits.startsWith('4')) {
+    return ELO_LIKE_VISA.test(digits) ? 'other' : 'visa';
+  }
+  // 51 a 55 e 2221 a 2720.
+  if (/^(?:5[1-5]|2(?:22[1-9]|2[3-9]|[3-6]|7[01]|720))/.test(digits)) {
+    return 'mastercard';
+  }
+  return /^(?:5|2|22|222|27|272)?$/.test(digits) ? null : 'other';
+}
+
 export interface CardExpiry {
   readonly month: string;
   readonly year: string;

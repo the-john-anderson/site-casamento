@@ -6,6 +6,7 @@ from uuid import uuid4, uuid7
 import httpx
 import pytest
 
+from app.application.mural import MuralService
 from app.domain.models import (
     EmailKind,
     ImmortalTier,
@@ -15,6 +16,7 @@ from app.domain.models import (
     PaymentEventKind,
     PlaceOrder,
 )
+from app.infra.db.mural import SqliteMuralRepository
 from tests.conftest import ADMIN_ASSERTION, WEBHOOK_TOKEN, World
 from tests.factories import CardPaymentFactory, PaymentEventFactory, PlaceOrderFactory
 
@@ -139,6 +141,14 @@ async def test_mural_pages_and_hall_of_fame(client: httpx.AsyncClient, world: Wo
     assert '"hall_of_fame":[]' in second.text
     assert '"next_before":null' in second.text
     assert (await client.get("/api/mural", params={"limit": 51})).status_code == 422
+
+
+async def test_every_paid_immortal_message_stays_in_the_hall(world: World) -> None:
+    for tier in (ImmortalTier.LEGENDARY, *[ImmortalTier.GOLD] * 51):
+        _ = await _pay(world, await _place(world, PlaceOrderFactory.build(immortal_tier=tier)))
+    page = await MuralService(SqliteMuralRepository(world.database)).public_page(before=None, limit=20)
+    assert [entry.tier for entry in page.hall_of_fame] == [ImmortalTier.LEGENDARY] + [ImmortalTier.GOLD] * 51
+    assert len({entry.id for entry in page.hall_of_fame}) == 52
 
 
 async def test_admin_needs_identity(client: httpx.AsyncClient) -> None:

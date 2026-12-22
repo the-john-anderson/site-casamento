@@ -10,7 +10,8 @@ _CPF_LENGTH: Final = 11
 _CPF_RE: Final = re.compile(r"\d{11}", re.ASCII)
 _CARD_RE: Final = re.compile(r"\d{13,19}", re.ASCII)
 _MASTERCARD_RE: Final = re.compile(r"5[1-5]\d{14}|2(?:22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)\d{12}", re.ASCII)
-_VISA_RE: Final = re.compile(r"4\d{12}(?:\d{3}){0,2}", re.ASCII)
+# Estes prefixos com cara de Visa são da Elo.
+_VISA_RE: Final = re.compile(r"(?!40117[89]|431274|438935|451416|457393|45763[12])4\d{12}(?:\d{3}){0,2}", re.ASCII)
 _LUHN_MAX_DIGIT: Final = 9
 
 

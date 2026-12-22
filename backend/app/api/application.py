@@ -49,7 +49,9 @@ def create_app(services: Services) -> FastAPI:
         complete_openapi(app)
     # O último adicionado é o mais externo.
     app.add_middleware(BodyLimitMiddleware, max_bytes=options.max_body_bytes)
-    app.add_middleware(RateLimitMiddleware, limits=services.rate_limits)
+    app.add_middleware(
+        RateLimitMiddleware, limits=services.rate_limits, is_known_uncharged=services.checkout.is_known_uncharged
+    )
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware, resolve_client_ip=services.resolve_client_ip)
     return app

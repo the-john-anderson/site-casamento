@@ -116,6 +116,13 @@ async def test_orders_have_a_strict_limit_per_ip(tmp_path: Path) -> None:
             assert (await client.post("/api/webhooks/asaas", headers=guest)).status_code == 401
 
 
+@pytest.mark.parametrize(("configured", "other_brands"), [(21, 12), (12, 12), (6, 6)])
+async def test_other_brands_never_get_more_installments(tmp_path: Path, configured: int, other_brands: int) -> None:
+    capabilities = composition.build_services(_settings(tmp_path, payment_max_installments=configured)).capabilities
+    assert capabilities.max_installments == configured
+    assert capabilities.max_installments_other_brands == other_brands
+
+
 def _production(tmp_path: Path) -> Settings:
     return _settings(
         tmp_path,

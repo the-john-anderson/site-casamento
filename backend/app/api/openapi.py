@@ -47,7 +47,8 @@ _PROBLEM: Final[JsonObject] = {
                 "required": ["field", "message"],
                 "properties": {"field": _TEXT, "message": _TEXT},
             },
-        }
+        },
+        "not_charged": {"type": "boolean", "const": True},
     },
 }
 _IDEMPOTENCY_KEY: Final[list[JsonObject]] = [

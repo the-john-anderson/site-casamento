@@ -19,10 +19,12 @@ from app.domain.errors import (
     ImmortalNeedsMessageError,
     InvalidInputError,
     NotFoundError,
+    PayerRejectedError,
     PaymentAmbiguousError,
     PaymentDeclinedError,
     PaymentUnavailableError,
     RateLimitedError,
+    StorageError,
 )
 from app.domain.models import (
     Catalog,
@@ -41,14 +43,12 @@ from app.domain.pricing import check_installments, check_total, price_lines, sum
 if TYPE_CHECKING:
     from decimal import Decimal
 
-    from app.domain.ports import AttemptWindow, OrderRepository, PaymentGateway
+    from app.domain.ports import CardBrake, OrderRepository, PaymentGateway
 
 logger = logging.getLogger(__name__)
 
 _FINGERPRINT_VERSION: Final = b"v1:"
 _SWEEP_BATCH: Final = 50
-# Um contador só para o site inteiro: quem testa cartões roubados troca de endereço a cada tentativa.
-_ALL_CARDS: Final = "cards"
 _CARDS_PAUSED: Final = (
     "Muitos cartões foram recusados agora há pouco, então o cartão está em pausa por alguns minutos. "
     "Nada foi cobrado, e o Pix continua funcionando."
@@ -79,14 +79,14 @@ class CheckoutService:
         orders: OrderRepository,
         gateway: PaymentGateway,
         fingerprint_key: SecretStr,
-        card_declines: AttemptWindow,
+        card_brake: CardBrake,
     ) -> None:
         self._catalog: Catalog = catalog
         self._limits: OrderLimits = limits
         self._orders: OrderRepository = orders
         self._gateway: PaymentGateway = gateway
         self._fingerprint_key: bytes = fingerprint_key.get_secret_value().encode()
-        self._card_declines: AttemptWindow = card_declines
+        self._card_brake: CardBrake = card_brake
         self._locks: KeyedLock[UUID] = KeyedLock()
 
     async def place_order(self, command: PlaceOrder, *, idempotency_key: UUID, client_ip: str) -> PlacedOrder:
@@ -148,13 +148,14 @@ class CheckoutService:
 
     async def _charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> None:
         is_card = order.method is PaymentMethod.CREDIT_CARD
-        if is_card and (wait := self._card_declines.retry_after(_ALL_CARDS)) is not None:
+        if is_card and (wait := self._card_brake.retry_after()) is not None:
             await self._orders.set_charge_state(order.id, ChargeState.NOT_CHARGED)
-            raise RateLimitedError(_CARDS_PAUSED, retry_after=wait)
+            raise RateLimitedError(_CARDS_PAUSED, retry_after=wait, not_charged=True)
         try:
             charge = await self._gateway.create_charge(order, command, client_ip=client_ip)
-        except PaymentDeclinedError:
-            if is_card:
+        except PaymentDeclinedError as exc:
+            # Dados do pagador recusados não dizem nada sobre o cartão, que nem chegou ao gateway.
+            if is_card and not isinstance(exc, PayerRejectedError):
                 self._count_card_decline()
             await self._orders.mark_declined(order.id)
             raise
@@ -164,14 +165,25 @@ class CheckoutService:
         except PaymentUnavailableError as exc:
             state = ChargeState.AMBIGUOUS if exc.charge_possible else ChargeState.NOT_CHARGED
             await self._orders.set_charge_state(order.id, state)
+            exc.not_charged = (await self._reload(order.id)).is_known_uncharged
             raise
         else:
             await self._orders.save_charge(order.id, charge)
 
     def _count_card_decline(self) -> None:
-        recorded = self._card_declines.hit(_ALL_CARDS) is None
-        if recorded and self._card_declines.retry_after(_ALL_CARDS) is not None:
+        if self._card_brake.record_decline():
             logger.error("card_brake_tripped")
+
+    async def is_known_uncharged(self, idempotency_key: UUID) -> bool:
+        """Diz se é certo que nenhum envio recebido com esta chave cobrou ou está cobrando. Na dúvida, `False`."""
+        if self._locks.is_held(idempotency_key):
+            return False
+        async with self._locks.hold(idempotency_key):
+            try:
+                order = await self._orders.get_by_key(idempotency_key)
+            except StorageError:
+                return False
+            return order is None or order.is_known_uncharged
 
     async def _resume(self, order: Order, command: PlaceOrder, *, client_ip: str) -> None:
         """Mesma chave de novo: devolve o que existe e só cobra se a tentativa anterior comprovadamente não cobrou."""

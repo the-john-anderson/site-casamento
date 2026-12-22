@@ -54,7 +54,8 @@ export const catalogJson = {
     methods: ['pix', 'credit_card'],
     min_charge: '5.00',
     min_installment: '5.00',
-    max_installments: 12,
+    max_installments: 21,
+    max_installments_other_brands: 12,
     sandbox: true,
   },
 };

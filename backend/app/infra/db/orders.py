@@ -63,6 +63,11 @@ class SqliteOrderRepository:
             orders = await fetch_orders(connection, "WHERE id = :id", {"id": str(order_id)})
         return orders[0] if orders else None
 
+    async def get_by_key(self, idempotency_key: UUID) -> Order | None:
+        async with self._database.read() as connection:
+            orders = await fetch_orders(connection, "WHERE idempotency_key = :key", {"key": str(idempotency_key)})
+        return orders[0] if orders else None
+
     async def idempotency_key(self, order_id: OrderId) -> UUID | None:
         async with self._database.read() as connection:
             rows = await fetch_all(

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from app.domain.errors import NotFoundError
 from app.domain.models import AdminMuralEntry, MuralEntry, MuralEntryId
@@ -8,8 +8,6 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from app.domain.ports import MuralRepository
-
-_HALL_OF_FAME_SIZE: Final = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +28,7 @@ class MuralService:
         self._mural: MuralRepository = mural
 
     async def public_page(self, *, before: UUID | None, limit: int) -> MuralPage:
-        hall = () if before else await self._mural.hall_of_fame(limit=_HALL_OF_FAME_SIZE)
+        hall = () if before else await self._mural.hall_of_fame()
         found = await self._mural.common_entries(before=before, limit=limit + 1)
         entries = found[:limit]
         return MuralPage(hall, entries, entries[-1].id if len(found) > limit else None)

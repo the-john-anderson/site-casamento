@@ -84,6 +84,8 @@ export const catalogDecoder = object({
     min_charge: money,
     min_installment: money,
     max_installments: integer(1),
+    /** Limite das bandeiras que não são Visa nem Mastercard. */
+    max_installments_other_brands: integer(1),
     sandbox: boolean,
   }),
 });

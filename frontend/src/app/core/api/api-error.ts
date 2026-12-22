@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { array, DecodeError, integer, object, string } from './decode';
+import { array, boolean, DecodeError, integer, object, string } from './decode';
 
 const SERVER_SLUGS = [
   'validation',
@@ -39,6 +39,7 @@ interface ApiErrorDetails {
   readonly requestId?: string | null;
   readonly fieldErrors?: readonly FieldError[];
   readonly retryAfterSeconds?: number | null;
+  readonly notCharged?: boolean;
 }
 
 const TYPE_PREFIX = 'urn:pokemart:error:';
@@ -53,6 +54,7 @@ const problemDecoder = object({
 });
 const fieldErrorsDecoder = object({ errors: array(object({ field: string, message: string })) });
 const requestIdDecoder = object({ request_id: string });
+const notChargedDecoder = object({ not_charged: boolean });
 
 /** Erro de API pronto para a UI: `message` está em pt-BR e pode ir direto para a tela. */
 export class ApiError extends Error {
@@ -61,6 +63,11 @@ export class ApiError extends Error {
   readonly requestId: string | null;
   readonly fieldErrors: readonly FieldError[];
   readonly retryAfterSeconds: number | null;
+  /**
+   * O servidor tem certeza de que nem este envio nem o pedido desta Idempotency-Key cobraram.
+   * `false` é "não se sabe", nunca "foi cobrado".
+   */
+  readonly notCharged: boolean;
 
   constructor(
     readonly kind: ApiErrorKind,
@@ -72,6 +79,7 @@ export class ApiError extends Error {
     this.requestId = details.requestId ?? null;
     this.fieldErrors = details.fieldErrors ?? [];
     this.retryAfterSeconds = details.retryAfterSeconds ?? null;
+    this.notCharged = details.notCharged ?? false;
   }
 
   /** Mensagem do servidor para um campo do corpo, como `payer.cpf`. */
@@ -105,6 +113,8 @@ export function toApiError(error: unknown): ApiError {
       null,
     fieldErrors: attempt(() => fieldErrorsDecoder(body, ''))?.errors ?? [],
     retryAfterSeconds: parseRetryAfter(error.headers.get('Retry-After')),
+    notCharged:
+      problem !== null && attempt(() => notChargedDecoder(body, ''))?.not_charged === true,
   });
 }
 

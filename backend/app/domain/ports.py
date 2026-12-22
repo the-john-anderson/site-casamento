@@ -37,7 +37,8 @@ class PaymentGateway(Protocol):
     async def create_charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> Charge:
         """Cria a cobrança uma única vez.
 
-        Levanta `PaymentDeclinedError`, `PaymentUnavailableError` ou `PaymentAmbiguousError`.
+        Levanta `PaymentDeclinedError` (`PayerRejectedError` se a recusa foi dos dados do pagador, antes da cobrança),
+        `PaymentUnavailableError` ou `PaymentAmbiguousError`.
         """
         ...
 
@@ -79,6 +80,8 @@ class OrderRepository(Protocol):
 
     async def get(self, order_id: OrderId) -> Order | None: ...
 
+    async def get_by_key(self, idempotency_key: UUID) -> Order | None: ...
+
     async def idempotency_key(self, order_id: OrderId) -> UUID | None: ...
 
     async def get_status(self, order_id: OrderId) -> OrderStatus | None: ...
@@ -105,7 +108,9 @@ class OrderRepository(Protocol):
 
 
 class MuralRepository(Protocol):
-    async def hall_of_fame(self, *, limit: int) -> tuple[MuralEntry, ...]: ...
+    async def hall_of_fame(self) -> tuple[MuralEntry, ...]:
+        """Todos os recados imortais visíveis: quem pagou pelo destaque nunca sai dele por falta de espaço."""
+        ...
 
     async def common_entries(self, *, before: UUID | None, limit: int) -> tuple[MuralEntry, ...]: ...
 
@@ -140,15 +145,15 @@ class Wakeable(Protocol):
     def wake(self) -> None: ...
 
 
-class AttemptWindow(Protocol):
-    """Conta tentativas em uma janela deslizante. As duas devolvem os segundos de espera, ou `None` se há vaga."""
+class CardBrake(Protocol):
+    """Pausa o cartão no site inteiro depois de muitas recusas em pouco tempo."""
 
-    def hit(self, key: str) -> int | None:
-        """Registra a tentativa, se couber."""
+    def record_decline(self) -> bool:
+        """Conta a recusa. `True` se foi ela que acionou a pausa."""
         ...
 
-    def retry_after(self, key: str) -> int | None:
-        """Só consulta."""
+    def retry_after(self) -> int | None:
+        """Os segundos que faltam da pausa, ou `None` se o cartão está liberado."""
         ...
 
 

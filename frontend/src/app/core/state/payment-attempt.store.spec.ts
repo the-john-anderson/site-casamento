@@ -77,9 +77,19 @@ describe('PaymentAttemptStore', () => {
   it('402 encerra e o mesmo corpo ganha chave nova', () => {
     const tab = openTab();
     const first = tab.begin(request('1'));
-    tab.declined(first);
+    tab.notCharged(first);
     expect(tab.unresolved()).toBe(false);
     expect(tab.begin(request('1')).key).not.toBe(first.key);
+  });
+
+  it('certeza de que a chave não cobrou encerra até um envio anterior sem resposta', () => {
+    const tab = openTab();
+    const lost = tab.begin(request('1'));
+    tab.unanswered(lost);
+    tab.notCharged(tab.begin(request('1')));
+    expect(tab.unresolved()).toBe(false);
+    expect(openTab().unresolved()).toBe(false);
+    expect(tab.begin(request('2')).key).not.toBe(lost.key);
   });
 
   it('4xx antes da cobrança só encerra se nenhum envio anterior ficou sem resposta', () => {

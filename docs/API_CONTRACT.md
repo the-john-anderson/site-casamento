@@ -7,7 +7,8 @@ Fonte da verdade entre `backend/` e `frontend/`. Base: mesma origem, prefixo `/a
 - **Dinheiro**: sempre string decimal com 2 casas e ponto (`"50.00"`). Nunca número JSON. Regex `^\d{1,7}\.\d{2}$`.
 - **Datas**: ISO 8601 em UTC com `Z`. **IDs**: UUIDv7. **JSON**: `snake_case`, campos extras rejeitados.
 - **Erros**: `application/problem+json` (RFC 9457): `type`, `title`, `status`, `detail`, `instance`, `request_id`,
-  `trace_id`, e opcionalmente `errors: [{ "field": "payer.cpf", "message": "..." }]` em 422.
+  `trace_id`, e opcionalmente `errors: [{ "field": "payer.cpf", "message": "..." }]` em 422 e `"not_charged": true`
+  em `POST /api/orders` (veja lá).
   `type` é estável: `urn:pokemart:error:<slug>`. `detail` é em pt-BR e pode ser mostrado ao convidado.
   O valor recebido nunca é ecoado (pode ser CPF ou cartão).
 - **Slugs**: `validation` 422, `unknown-item` 422, `message-rejected` 422, `immortal-needs-message` 422,
@@ -39,7 +40,9 @@ Fonte da verdade entre `backend/` e `frontend/`. Base: mesma origem, prefixo `/a
   "limits": { "message_max_length": 280, "nickname_max_length": 40, "max_lines": 20, "max_order_total": "50000.00" },
   "payment": {                                            // vem do adapter ativo do PaymentGateway
     "methods": ["pix", "credit_card"],
-    "min_charge": "5.00", "min_installment": "5.00", "max_installments": 12,
+    "min_charge": "5.00", "min_installment": "5.00",
+    "max_installments": 21,                               // Visa e Mastercard
+    "max_installments_other_brands": 12,                  // as demais; nunca maior que max_installments
     "sandbox": true                                       // true: UI mostra "simular pagamento"
   }
 }
@@ -48,6 +51,9 @@ Fonte da verdade entre `backend/` e `frontend/`. Base: mesma origem, prefixo `/a
 Percentual é conceito de UI: o pedido envia **valor** em R$. O backend recalcula o percentual a partir do preço.
 O arquivo `backend/data/catalog.json` contém `categories`, `items`, `chips`, `default_percent` e `immortal_tiers`;
 `limits` vem da configuração e `payment` vem do gateway ativo.
+
+O parcelamento não tem juros. O servidor confere a bandeira pelo número do cartão e recusa com `installments-invalid`,
+antes de cobrar, mais parcelas do que ela aceita. A Elo conta como outra bandeira mesmo quando o número começa com 4.
 
 ## `POST /api/orders`
 
@@ -92,7 +98,20 @@ Tempo esgotado ao falar com o gateway é ambíguo: o pedido segue `pending` e **
 `429 rate-limited` tem duas origens. O limite por IP responde antes de ler o pedido. O freio de cartões recusados vale para
 o site inteiro: depois de muitas recusas em pouco tempo, novas cobranças no cartão são recusadas sem falar com o gateway,
 o `detail` sugere o Pix e a mesma chave pode ser cobrada depois. Pix e repetições de pedidos já cobrados ou recusados não
-passam por ele. Nos dois casos este envio não cobrou nada.
+passam por ele. Só contam recusas da própria cobrança, não as dos dados do pagador. Nos dois casos este envio não cobrou
+nada, mas um envio anterior da mesma chave pode ter cobrado: quem diz é o `not_charged`.
+
+`"not_charged": true` no erro quer dizer que o servidor tem certeza de que nem este envio nem o pedido desta chave foram
+cobrados: o cliente pode trocar de chave sem risco de pagar duas vezes. **Ausente quer dizer "não se sabe"**; nunca vem
+`false`. Aparece em:
+
+- `503 payment-unavailable`, quando a cobrança não chegou ao gateway ou foi recusada por ele sem ser criada;
+- `429 rate-limited` do freio de cartões, sempre;
+- `429 rate-limited` do limite de pedidos por IP, quando a chave é válida e o servidor não tem com ela nenhum pedido
+  cobrado, em andamento ou incerto. O limite geral de chamadas não consulta o pedido e nunca traz o campo.
+
+Erros gerados pelo nginx ou pela Cloudflare nunca trazem o campo. Mesmo com `not_charged`, a chave continua presa ao corpo
+original: outro corpo com ela responde `409`, então a compra alterada precisa de uma chave nova.
 
 ## `GET /api/orders/{id}`
 
@@ -113,7 +132,7 @@ Headers `Cache-Control: no-store` e `X-Accel-Buffering: no`.
 
 ```jsonc
 {
-  "hall_of_fame": [MuralEntry],   // tiers gold e legendary, legendary primeiro, máx. 50; vazio quando há `before`
+  "hall_of_fame": [MuralEntry],   // todos os gold e legendary, legendary primeiro, sem limite; vazio quando há `before`
   "entries": [MuralEntry],        // tier none, mais recentes primeiro
   "next_before": "uuid|null"
 }

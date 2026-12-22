@@ -3,6 +3,8 @@
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
+from pydantic import ConfigDict, validate_call
+
 from app.domain.documents import is_visa_or_mastercard
 from app.domain.errors import (
     AboveLimitError,
@@ -21,8 +23,8 @@ from app.domain.models import (
 )
 from app.domain.money import CENT, ZERO, format_money
 
-# Acima de 12 parcelas o Asaas só aceita Visa e Mastercard.
-_INSTALLMENTS_ANY_BRAND: Final = 12
+# Nas contas que decidem valores, um float ou um inteiro em centavos falha na hora em vez de virar outro preço.
+_STRICT: Final = ConfigDict(strict=True, hide_input_in_errors=True)
 
 
 def price_lines(catalog: Catalog, lines: tuple[LineInput, ...]) -> tuple[OrderLine, ...]:
@@ -39,10 +41,12 @@ def sum_lines(lines: tuple[OrderLine, ...]) -> Decimal:
     return sum((line.amount for line in lines), ZERO)
 
 
+@validate_call(config=_STRICT)
 def percent_of(amount: Decimal, price: Decimal) -> Decimal:
     return (amount * 100 / price).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+@validate_call(config=_STRICT)
 def check_total(total: Decimal, *, capabilities: PaymentCapabilities, max_total: Decimal) -> None:
     if total < capabilities.min_charge:
         message = f"O valor mínimo para pagar é R$ {_brl(capabilities.min_charge)}."
@@ -62,8 +66,9 @@ def check_installments(total: Decimal, payment: PixPayment | CardPayment, *, cap
     if total / count < capabilities.min_installment:
         message = f"Cada parcela precisa ter pelo menos R$ {_brl(capabilities.min_installment)}."
         raise _installments_error(message)
-    if count > _INSTALLMENTS_ANY_BRAND and not is_visa_or_mastercard(payment.card.number.get_secret_value()):
-        message = f"Acima de {_INSTALLMENTS_ANY_BRAND}x, só com Visa ou Mastercard."
+    any_brand = capabilities.max_installments_other_brands
+    if count > any_brand and not is_visa_or_mastercard(payment.card.number.get_secret_value()):
+        message = f"Acima de {any_brand}x, só com Visa ou Mastercard."
         raise _installments_error(message)
 
 
@@ -71,7 +76,7 @@ def matches_expected_value(value: Decimal, *, total: Decimal, installments: int)
     """Confere o valor de um evento.
 
     No parcelado o Asaas joga a sobra do arredondamento em uma parcela, então a diferença é de até 1 centavo por
-    parcela.
+    parcela. Sem `validate_call`: o valor vem de fora, e um NaN precisa dar `False`, não uma exceção.
     """
     # O teto também evita estouro na conta com um expoente absurdo vindo de fora.
     if not value.is_finite() or not 0 < value <= total:

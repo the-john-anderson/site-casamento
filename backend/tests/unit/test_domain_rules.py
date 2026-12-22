@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import cast
 
 import pytest
 from pydantic import SecretStr, TypeAdapter, ValidationError
@@ -145,20 +146,35 @@ def test_total_limits(capabilities: PaymentCapabilities) -> None:
 
 
 def test_installment_rules(capabilities: PaymentCapabilities) -> None:
-    check_installments(Decimal("60.00"), CardPaymentFactory.build(installments=12), capabilities=capabilities)
+    capped = capabilities.model_copy(update={"max_installments": 12})
+    check_installments(Decimal("60.00"), CardPaymentFactory.build(installments=12), capabilities=capped)
     for total, count in ((Decimal("59.99"), 12), (Decimal("5000.00"), 13)):
         with pytest.raises(InstallmentsInvalidError):
-            check_installments(total, CardPaymentFactory.build(installments=count), capabilities=capabilities)
+            check_installments(total, CardPaymentFactory.build(installments=count), capabilities=capped)
 
 
-def test_long_installments_need_visa_or_mastercard(capabilities: PaymentCapabilities) -> None:
-    extended = capabilities.model_copy(update={"max_installments": 21})
-    amex = CardFactory.build(number=SecretStr("378282246310005"))
-    check_installments(Decimal("5000.00"), CardPaymentFactory.build(installments=21), capabilities=extended)
-    with pytest.raises(InstallmentsInvalidError):
-        check_installments(
-            Decimal("5000.00"), CardPaymentFactory.build(installments=13, card=amex), capabilities=extended
-        )
+@pytest.mark.parametrize("number", ["378282246310005", "6362970000457013", "4011780000000006"])
+def test_long_installments_need_visa_or_mastercard(capabilities: PaymentCapabilities, number: str) -> None:
+    """Amex e Elo, esta também com um número que começa com 4, como os da Visa."""
+    total = Decimal("5000.00")
+    card = CardFactory.build(number=SecretStr(number))
+    check_installments(total, CardPaymentFactory.build(installments=21), capabilities=capabilities)
+    check_installments(total, CardPaymentFactory.build(installments=12, card=card), capabilities=capabilities)
+    for count in (13, 21):
+        with pytest.raises(InstallmentsInvalidError):
+            check_installments(
+                total, CardPaymentFactory.build(installments=count, card=card), capabilities=capabilities
+            )
+
+
+def test_amounts_that_are_not_decimals_stop_the_calculation(capabilities: PaymentCapabilities) -> None:
+    price: object
+    for price in (3200.0, 320_000, "3200.00", Decimal("NaN")):
+        amount = cast("Decimal", price)
+        with pytest.raises(ValidationError):
+            _ = percent_of(amount, Decimal("3200.00"))
+        with pytest.raises(ValidationError):
+            check_total(amount, capabilities=capabilities, max_total=Decimal("50000.00"))
 
 
 @pytest.mark.parametrize(

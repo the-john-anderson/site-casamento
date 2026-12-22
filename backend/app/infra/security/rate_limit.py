@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
 _MAX_TRACKED_KEYS: Final = 10_000
+_ALL_CARDS: Final = "cards"
 
 
 class SlidingWindowLimiter:
@@ -48,6 +49,28 @@ class SlidingWindowLimiter:
             if oldest[-1] > now - self._window and len(self._hits) <= _MAX_TRACKED_KEYS:
                 return
             _ = self._hits.popitem(last=False)
+
+
+class SlidingWindowCardBrake:
+    """Um contador só para o site inteiro: quem testa cartões roubados troca de endereço a cada tentativa.
+
+    De propósito, não há teto por endereço: ele deixaria poucos endereços testarem cartões sem nunca acionar a pausa.
+    O preço é alguém conseguir pausar o cartão por um tempo; o Pix segue funcionando.
+    """
+
+    def __init__(self, *, limit: int, window_seconds: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self._total: SlidingWindowLimiter = SlidingWindowLimiter(
+            limit=limit, window_seconds=window_seconds, clock=clock
+        )
+
+    def record_decline(self) -> bool:
+        if self.retry_after() is not None:
+            return False
+        _ = self._total.hit(_ALL_CARDS)
+        return self.retry_after() is not None
+
+    def retry_after(self) -> int | None:
+        return self._total.retry_after(_ALL_CARDS)
 
 
 class StreamSlots:

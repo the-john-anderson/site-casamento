@@ -72,8 +72,11 @@ export class PaymentAttemptStore {
     this.release(attempt.key);
   }
 
-  /** 402: o pedido desta chave foi recusado e nada foi cobrado. */
-  declined(attempt: PaymentAttempt): void {
+  /**
+   * 402 ou `not_charged`: o servidor garante que o pedido desta chave não foi cobrado. Encerra
+   * também a dúvida de um envio anterior com ela.
+   */
+  notCharged(attempt: PaymentAttempt): void {
     this.placed = null;
     this.release(attempt.key);
   }

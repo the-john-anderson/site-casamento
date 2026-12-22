@@ -20,7 +20,7 @@ from app.application.order_sweeper import OrderSweeper
 from app.application.orders import OrderQueries
 from app.application.payment_events import PaymentEventService
 from app.application.pix_recovery import PixRecovery
-from app.domain.models import PaymentCapabilities, PaymentMethod
+from app.domain.models import MAX_INSTALLMENTS_OTHER_BRANDS, PaymentCapabilities, PaymentMethod
 from app.infra.catalog import load_catalog
 from app.infra.db.admin import SqliteAdminRepository
 from app.infra.db.database import Database
@@ -35,7 +35,7 @@ from app.infra.payments.asaas_webhook import parse_webhook
 from app.infra.payments.mock import MockPaymentGateway
 from app.infra.security.admin_auth import CloudflareAccessAuthenticator, authenticate_dev_admin
 from app.infra.security.client_ip import resolve_client_ip
-from app.infra.security.rate_limit import SlidingWindowLimiter, StreamSlots
+from app.infra.security.rate_limit import SlidingWindowCardBrake, SlidingWindowLimiter, StreamSlots
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
@@ -71,7 +71,7 @@ def build_services(settings: Settings) -> Services:
         orders=orders,
         gateway=gateway,
         fingerprint_key=settings.idempotency_secret,
-        card_declines=SlidingWindowLimiter(
+        card_brake=SlidingWindowCardBrake(
             limit=settings.rate_limit_card_declines, window_seconds=settings.rate_limit_card_declines_window_seconds
         ),
     )
@@ -149,6 +149,7 @@ def _build_gateway(settings: Settings, client: httpx.AsyncClient) -> PaymentGate
         min_charge=settings.payment_min_charge,
         min_installment=settings.payment_min_installment,
         max_installments=settings.payment_max_installments,
+        max_installments_other_brands=min(settings.payment_max_installments, MAX_INSTALLMENTS_OTHER_BRANDS),
         # Liga o botão "simular pagamento", que depende da rota de desenvolvimento e só existe com o mock.
         sandbox=is_mock,
     )

@@ -28,7 +28,7 @@ from app.infra.db.orders import SqliteOrderRepository
 from app.infra.db.outbox import SqliteEmailOutbox
 from app.infra.notifier import InProcessNotifier
 from app.infra.payments.mock import MockPaymentGateway
-from app.infra.security.rate_limit import SlidingWindowLimiter, StreamSlots
+from app.infra.security.rate_limit import SlidingWindowCardBrake, SlidingWindowLimiter, StreamSlots
 from tests.factories import pix_payload
 
 if TYPE_CHECKING:
@@ -108,6 +108,7 @@ def default_capabilities() -> PaymentCapabilities:
         min_charge=config.payment_min_charge,
         min_installment=config.payment_min_installment,
         max_installments=config.payment_max_installments,
+        max_installments_other_brands=12,
         sandbox=True,
     )
 
@@ -131,7 +132,7 @@ def build_world(
     gateway: MockPaymentGateway,
     *,
     docs_enabled: bool = False,
-    card_declines: SlidingWindowLimiter | None = None,
+    card_brake: SlidingWindowCardBrake | None = None,
 ) -> World:
     """Montar o OpenAPI custa dez vezes mais que o resto, então só o monta quem o testa."""
     config = Settings()
@@ -149,7 +150,7 @@ def build_world(
         orders=orders,
         gateway=gateway,
         fingerprint_key=SecretStr("chave-de-teste"),
-        card_declines=card_declines or SlidingWindowLimiter(limit=1_000, window_seconds=60),
+        card_brake=card_brake or SlidingWindowCardBrake(limit=1_000, window_seconds=60),
     )
     payment_events = PaymentEventService(orders=orders, notifier=signals, email_worker=signals)
     pix_recovery = PixRecovery(checkout)

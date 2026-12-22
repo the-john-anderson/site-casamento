@@ -121,6 +121,21 @@ describe('ApiClient', () => {
     expect(await error).toMatchObject({ kind: 'rate-limited', retryAfterSeconds: 30 });
   });
 
+  it.each([
+    ['true', { not_charged: true }, true],
+    ['false', { not_charged: false }, false],
+    ['ausente', {}, false],
+    ['texto', { not_charged: 'true' }, false],
+    ['número', { not_charged: 1 }, false],
+    ['true fora de um problem+json', { not_charged: true, type: undefined }, false],
+  ])('not_charged %s', async (_name, extra, expected) => {
+    const error = captureError(api.createOrder(orderRequest, 'chave-1'));
+    http
+      .expectOne('/api/orders')
+      .flush(problemJson('payment-unavailable', 503, extra), { status: 503, statusText: 'Erro' });
+    expect((await error).notCharged).toBe(expected);
+  });
+
   it('usa mensagem própria quando o erro não é problem+json', async () => {
     const error = captureError(api.getCatalog());
     http.expectOne('/api/catalog').flush('<html>502</html>', {

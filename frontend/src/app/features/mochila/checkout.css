@@ -183,6 +183,11 @@ legend {
   font-weight: 600;
 }
 
+.installments p:not(:empty) {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
 select {
   width: 100%;
   min-height: 3rem;

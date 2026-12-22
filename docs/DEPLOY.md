@@ -221,7 +221,9 @@ Confira:
 
 1. Na conta Asaas de verdade (MEI), termine a aprovação do cadastro, ative a verificação em duas etapas e cadastre uma
    **chave Pix**. Sem ela, o QR Code não é gerado.
-2. Confira em **Minha conta > Taxas** o que é descontado de Pix e cartão: as taxas são de vocês, não do convidado.
+2. Confira em **Minha conta > Taxas** o que é descontado de Pix e cartão: as taxas são de vocês, não do convidado. O site
+   oferece até 21x sem juros em Visa e Mastercard e até 12x nas outras bandeiras. Se a taxa das parcelas longas pesar,
+   baixe o máximo no `.env`, por exemplo `POKEMART_PAYMENT_MAX_INSTALLMENTS='12'`.
 3. Gere uma chave de API de produção e crie o webhook de novo, igual ao do passo 5, com um **token novo**.
 4. No `.env`, troque `POKEMART_ASAAS_BASE_URL` por `https://api.asaas.com` e atualize a chave, o token e, se usar, o split
    (as carteiras do sandbox não valem aqui).
