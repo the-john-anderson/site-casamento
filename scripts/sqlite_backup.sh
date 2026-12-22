@@ -62,8 +62,10 @@ backup_once() {
   trap 'exit 143' TERM
   trap 'exit 130' INT
 
-  timeout 600 sqlite3 -bail "$DATABASE_PATH" '.timeout 30000' ".backup '$temporary'" \
-    || fail "sqlite3 .backup falhou"
+  # A leitura aberta congela o que será copiado. Sem ela, o .backup recomeça a cada escrita do site e, com escrita
+  # contínua, não termina nunca. No WAL ela não bloqueia quem escreve.
+  timeout 600 sqlite3 -bail "$DATABASE_PATH" '.timeout 30000' 'BEGIN;' 'SELECT count(*) FROM sqlite_schema;' \
+    ".backup '$temporary'" >/dev/null || fail "sqlite3 .backup falhou"
   result="$(sqlite3 "$temporary" 'PRAGMA integrity_check;')" || fail "a cópia não pôde ser lida"
   [ "$result" = "ok" ] || fail "a cópia não passou no integrity_check"
 

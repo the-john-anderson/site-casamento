@@ -68,6 +68,22 @@ wait "$writer"
 [ "$(stat -c %a "$BACKUP_DIR")" = "700" ] || die "permissão do diretório não é 700"
 pass "permissões"
 
+# Escrita sem pausa num banco que se copia em muitos passos: o backup não pode recomeçar a cada escrita.
+busy="$WORK/ocupado.db"
+sqlite3 "$busy" 'PRAGMA journal_mode=WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, body BLOB);' \
+  'INSERT INTO t(body) SELECT randomblob(4000) FROM generate_series(1, 10000);' >/dev/null
+touch "$WORK/escrevendo"
+(while [ -e "$WORK/escrevendo" ]; do echo 'INSERT INTO t(body) VALUES (1);'; done | sqlite3 -cmd '.timeout 5000' "$busy") &
+writer=$!
+sleep 1
+status=0
+DATABASE_PATH="$busy" BACKUP_DIR="$WORK/ocupado" timeout 20 "$SCRIPT" >/dev/null || status=$?
+rm "$WORK/escrevendo"
+wait "$writer"
+[ "$status" -eq 0 ] || die "o backup não terminou com o banco recebendo escritas (saiu com $status)"
+rm -rf "$WORK/ocupado" "$busy"*
+pass "escrita sem pausa"
+
 # Retenção: 15 dias sai, 13 dias fica, arquivo alheio fica.
 touch -d "@$(($(date +%s) - 15 * 86400))" "$BACKUP_DIR/pokemart-20000101T000000Z.db.gz" "$BACKUP_DIR/outro.gz"
 touch -d "@$(($(date +%s) - 13 * 86400))" "$BACKUP_DIR/pokemart-20000103T000000Z.db.gz"
