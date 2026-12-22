@@ -1,0 +1,102 @@
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import anyio
+import pytest
+import time_machine
+
+from app.application.order_sweeper import UNCONFIRMED_TTL, OrderSweeper
+from app.domain.errors import PaymentUnavailableError
+from app.domain.models import Charge, ChargeState, Order, OrderStatus
+from app.infra.payments.mock import MockPaymentGateway
+from tests.factories import PaymentEventFactory, PlaceOrderFactory
+
+if TYPE_CHECKING:
+    from tests.conftest import World
+
+pytestmark = pytest.mark.anyio
+
+LATE = UNCONFIRMED_TTL + timedelta(minutes=1)
+
+
+async def _unconfirmed(world: World, state: ChargeState, *, known_to_gateway: bool = False) -> Order:
+    placed = await world.checkout.place_order(PlaceOrderFactory.build(), idempotency_key=uuid4(), client_ip="::1")
+    await world.orders.set_charge_state(placed.order.id, state)
+    if not known_to_gateway:
+        world.gateway.charges.clear()
+    return placed.order
+
+
+def _sweeper(world: World) -> OrderSweeper:
+    return OrderSweeper(checkout=world.checkout, notifier=world.signals)
+
+
+async def _sweep_later(world: World) -> int:
+    with time_machine.travel(datetime.now(UTC) + LATE, tick=False):
+        return await _sweeper(world).sweep()
+
+
+@pytest.mark.parametrize("state", [ChargeState.AMBIGUOUS, ChargeState.IN_FLIGHT, ChargeState.NOT_CHARGED])
+async def test_orders_unknown_to_the_gateway_expire(world: World, state: ChargeState) -> None:
+    order = await _unconfirmed(world, state)
+    assert await _sweeper(world).sweep() == 0
+    assert await _sweep_later(world) == 1
+    assert await world.orders.get_status(order.id) is OrderStatus.EXPIRED
+    assert world.signals.notified == [order.id]
+    assert await _sweep_later(world) == 0
+
+
+async def test_a_late_webhook_still_wins(world: World) -> None:
+    order = await _unconfirmed(world, ChargeState.AMBIGUOUS)
+    assert await _sweep_later(world) == 1
+    assert await world.payment_events.handle(PaymentEventFactory.build(order_id=order.id)) is OrderStatus.PAID
+
+
+async def test_reconciliation_comes_first(world: World) -> None:
+    order = await _unconfirmed(world, ChargeState.AMBIGUOUS, known_to_gateway=True)
+    assert await _sweep_later(world) == 0
+    stored = await world.orders.get(order.id)
+    assert stored is not None
+    assert stored.status is OrderStatus.PENDING
+    assert stored.charge_state is ChargeState.CREATED
+
+
+async def test_registered_orders_are_left_to_the_gateway(world: World) -> None:
+    order = await _unconfirmed(world, ChargeState.CREATED)
+    assert await _sweep_later(world) == 0
+    assert await world.orders.get_status(order.id) is OrderStatus.PENDING
+
+
+async def test_an_offline_gateway_postpones_the_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    order = await _unconfirmed(world, ChargeState.AMBIGUOUS)
+
+    async def offline(self: MockPaymentGateway, order: Order) -> Charge | None:
+        del self, order
+        raise PaymentUnavailableError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(MockPaymentGateway, "find_charge", offline)
+        assert await _sweep_later(world) == 0
+    assert await world.orders.get_status(order.id) is OrderStatus.PENDING
+    assert await _sweep_later(world) == 1
+
+
+async def test_payment_during_the_sweep_is_not_overwritten(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    order = await _unconfirmed(world, ChargeState.AMBIGUOUS)
+
+    async def pay_meanwhile(self: MockPaymentGateway, order: Order) -> Charge | None:
+        del self
+        _ = await world.payment_events.handle(PaymentEventFactory.build(order_id=order.id))
+        return None
+
+    monkeypatch.setattr(MockPaymentGateway, "find_charge", pay_meanwhile)
+    assert await _sweep_later(world) == 0
+    assert await world.orders.get_status(order.id) is OrderStatus.PAID
+
+
+async def test_running_sweeper_survives_a_storage_failure(world: World) -> None:
+    await world.database.close()
+    with anyio.move_on_after(0.1) as scope:
+        await _sweeper(world).run()
+    assert scope.cancelled_caught

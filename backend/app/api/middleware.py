@@ -1,0 +1,150 @@
+"""Middlewares em ASGI puro: nenhum deles segura a resposta, então o streaming funciona."""
+
+import time
+from typing import TYPE_CHECKING, Final, cast
+
+from starlette.datastructures import Headers, MutableHeaders
+
+from app.api.problems import SECURITY_HEADERS, domain_problem
+from app.domain.errors import PayloadTooLargeError, RateLimitedError
+from app.infra.logging import log_access
+from app.infra.request_context import (
+    RequestContext,
+    current_request_context,
+    new_request_id,
+    set_request_context,
+    trace_id_from,
+)
+from app.infra.security.client_ip import rate_limit_key
+
+if TYPE_CHECKING:
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+    from app.api.services import ClientIpResolver, RateLimits
+
+_MAX_LENGTH_DIGITS: Final = 18
+_ORDERS_PATH: Final = "/api/orders"
+# O webhook tem token próprio e não pode perder eventos; os outros dois são do orquestrador.
+_UNLIMITED_PATHS: Final = frozenset({"/api/webhooks/asaas", "/api/health", "/api/ready"})
+
+
+class RequestContextMiddleware:
+    """Identifica a requisição e escreve uma linha de acesso no fim, mesmo se der erro."""
+
+    def __init__(self, app: ASGIApp, *, resolve_client_ip: ClientIpResolver) -> None:
+        self._app: ASGIApp = app
+        self._resolve_client_ip: ClientIpResolver = resolve_client_ip
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        client = cast("tuple[str, int] | None", scope.get("client"))
+        context = RequestContext(
+            request_id=new_request_id(),
+            trace_id=trace_id_from(headers.get("traceparent")),
+            path=cast("str", scope["path"]),
+            client_ip=self._resolve_client_ip(client[0] if client else None, headers),
+        )
+        set_request_context(context)
+        status = 500
+        started = time.perf_counter()
+
+        async def send_with_id(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = cast("int", message["status"])
+                MutableHeaders(scope=message)["X-Request-ID"] = context.request_id
+            await send(message)
+
+        try:
+            await self._app(scope, receive, send_with_id)
+        finally:
+            log_access(
+                method=cast("str", scope["method"]),
+                path=context.path,
+                status=status,
+                duration_ms=round((time.perf_counter() - started) * 1000, 2),
+                email=context.admin_email,
+            )
+
+
+class SecurityHeadersMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app: ASGIApp = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_secured(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in SECURITY_HEADERS.items():
+                    _ = headers.setdefault(name, value)
+            await send(message)
+
+        await self._app(scope, receive, send_secured)
+
+
+class RateLimitMiddleware:
+    """Responde 429 antes de ler o corpo."""
+
+    def __init__(self, app: ASGIApp, *, limits: RateLimits) -> None:
+        self._app: ASGIApp = app
+        self._limits: RateLimits = limits
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        retry_after = self._check(scope) if scope["type"] == "http" else None
+        if retry_after is None:
+            await self._app(scope, receive, send)
+            return
+        await domain_problem(RateLimitedError(retry_after=retry_after))(scope, receive, send)
+
+    def _check(self, scope: Scope) -> int | None:
+        context = current_request_context()
+        if context is None or context.path in _UNLIMITED_PATHS:
+            return None
+        key = rate_limit_key(context.client_ip)
+        retry_after = self._limits.requests.hit(key)
+        if retry_after is None and scope["method"] == "POST" and context.path == _ORDERS_PATH:
+            retry_after = self._limits.orders.hit(key)
+        return retry_after
+
+
+class BodyLimitMiddleware:
+    """Conta os bytes que chegam de fato: o Content-Length pode faltar ou mentir."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+        self._app: ASGIApp = app
+        self._max_bytes: int = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in {"GET", "HEAD", "OPTIONS"}:
+            await self._app(scope, receive, send)
+            return
+        declared = Headers(scope=scope).get("content-length", "0")
+        # O int() recusa números com milhares de dígitos, então o tamanho do texto é conferido antes.
+        if declared.isdecimal() and (len(declared) > _MAX_LENGTH_DIGITS or int(declared) > self._max_bytes):
+            await domain_problem(PayloadTooLargeError())(scope, receive, send)
+            return
+        # O limite é pequeno, então o corpo inteiro cabe na memória e é entregue de uma vez.
+        body = bytearray()
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] != "http.request":
+                return
+            body += cast("bytes", message.get("body", b""))
+            if len(body) > self._max_bytes:
+                await domain_problem(PayloadTooLargeError())(scope, receive, send)
+                return
+            more = cast("bool", message.get("more_body", False))
+        delivered = False
+
+        async def replay() -> Message:
+            nonlocal delivered
+            if delivered:
+                return await receive()
+            delivered = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self._app(scope, replay, send)

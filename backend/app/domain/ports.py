@@ -1,0 +1,142 @@
+"""Portas que a infraestrutura implementa."""
+
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from contextlib import AbstractAsyncContextManager
+    from datetime import datetime
+    from uuid import UUID
+
+    from app.domain.models import (
+        AdminMuralEntry,
+        Charge,
+        ChargeState,
+        EmailKind,
+        EmailMessage,
+        MuralEntry,
+        MuralEntryId,
+        NewOrder,
+        Order,
+        OrderId,
+        OrderStatus,
+        OutboxEmail,
+        OutboxId,
+        PaymentCapabilities,
+        PaymentEvent,
+        PlaceOrder,
+        Reservation,
+        SalesSummary,
+        UnconfirmedOrder,
+    )
+
+
+class PaymentGateway(Protocol):
+    @property
+    def capabilities(self) -> PaymentCapabilities: ...
+
+    async def create_charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> Charge:
+        """Cria a cobrança uma única vez.
+
+        Levanta `PaymentDeclinedError`, `PaymentUnavailableError` ou `PaymentAmbiguousError`.
+        """
+        ...
+
+    async def find_charge(self, order: Order) -> Charge | None:
+        """Procura uma cobrança já criada para o pedido, sem nunca criar outra."""
+        ...
+
+
+class EmailService(Protocol):
+    async def send(self, message: EmailMessage) -> None:
+        """Envia ou levanta `EmailDeliveryError`."""
+        ...
+
+
+class PaymentEventTransaction(Protocol):
+    """Operações de um evento de pagamento, todas na mesma transação."""
+
+    async def record_event(self, event: PaymentEvent, *, received_at: datetime) -> bool:
+        """Devolve `False` se o evento já tinha sido registrado."""
+        ...
+
+    async def find_order(self, event: PaymentEvent) -> Order | None: ...
+
+    async def set_status(self, order_id: OrderId, status: OrderStatus, *, paid_at: datetime | None) -> None: ...
+
+    async def publish_mural_entry(self, entry_id: MuralEntryId, order_id: OrderId, *, at: datetime) -> None: ...
+
+    async def remove_mural_entry(self, order_id: OrderId) -> None: ...
+
+    async def enqueue_email(self, email_id: OutboxId, order_id: OrderId, kind: EmailKind, *, at: datetime) -> None: ...
+
+
+class OrderRepository(Protocol):
+    async def reserve(self, new_order: NewOrder) -> Reservation: ...
+
+    async def add_token(self, order_id: OrderId, token_hash: str) -> None: ...
+
+    async def token_hashes(self, order_id: OrderId) -> tuple[str, ...]: ...
+
+    async def get(self, order_id: OrderId) -> Order | None: ...
+
+    async def get_status(self, order_id: OrderId) -> OrderStatus | None: ...
+
+    async def claim_charge(self, order_id: OrderId) -> bool:
+        """Passa de `not_charged` para `in_flight`; `False` se outra requisição já passou."""
+        ...
+
+    async def save_charge(self, order_id: OrderId, charge: Charge) -> None: ...
+
+    async def set_charge_state(self, order_id: OrderId, state: ChargeState) -> None: ...
+
+    async def mark_declined(self, order_id: OrderId) -> None: ...
+
+    async def unconfirmed_orders(self, *, created_before: datetime, limit: int) -> tuple[UnconfirmedOrder, ...]: ...
+
+    async def expire_unconfirmed(self, order_id: OrderId) -> bool:
+        """Expira só se o pedido segue pendente e sem cobrança registrada; `False` se algo mudou antes."""
+        ...
+
+    def payment_event_transaction(self) -> AbstractAsyncContextManager[PaymentEventTransaction]: ...
+
+
+class MuralRepository(Protocol):
+    async def hall_of_fame(self, *, limit: int) -> tuple[MuralEntry, ...]: ...
+
+    async def common_entries(self, *, before: UUID | None, limit: int) -> tuple[MuralEntry, ...]: ...
+
+    async def admin_entries(self, *, before: UUID | None, limit: int) -> tuple[AdminMuralEntry, ...]: ...
+
+    async def set_hidden(self, entry_id: MuralEntryId, *, hidden: bool) -> AdminMuralEntry | None: ...
+
+
+class AdminRepository(Protocol):
+    async def summary(self) -> SalesSummary: ...
+
+    async def list_orders(self, *, before: UUID | None, limit: int) -> tuple[Order, ...]: ...
+
+
+class EmailOutbox(Protocol):
+    async def due_emails(self, *, now: datetime, limit: int) -> tuple[OutboxEmail, ...]: ...
+
+    async def mark_sent(self, email_id: OutboxId, *, at: datetime) -> None: ...
+
+    async def schedule_retry(self, email_id: OutboxId, *, next_attempt_at: datetime) -> None: ...
+
+    async def mark_failed(self, email_id: OutboxId) -> None: ...
+
+
+class OrderNotifier(Protocol):
+    def notify(self, order_id: OrderId) -> None:
+        """Acorda quem acompanha o pedido; o estado verdadeiro continua sendo o do banco."""
+        ...
+
+
+class Wakeable(Protocol):
+    def wake(self) -> None: ...
+
+
+class EmailComposer(Protocol):
+    def compose(self, email: OutboxEmail, order: Order) -> EmailMessage | None:
+        """Monta o e-mail na hora do envio; `None` quando não há destinatário configurado."""
+        ...

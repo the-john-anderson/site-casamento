@@ -1,0 +1,119 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import anyio
+import pytest
+
+from app.application.email_worker import MAX_ATTEMPTS, EmailOutboxWorker
+from app.domain.errors import EmailDeliveryError
+from app.domain.models import EmailKind, EmailMessage, Order, OutboxEmail
+from tests.factories import PaymentEventFactory, PlaceOrderFactory
+
+if TYPE_CHECKING:
+    from tests.conftest import World
+
+pytestmark = pytest.mark.anyio
+
+
+@dataclass
+class FakeMail:
+    """Compõe e envia sem rede; `failures` diz como as próximas tentativas falham."""
+
+    has_recipient: bool = True
+    failures: list[EmailDeliveryError] = field(default_factory=list)
+    sent: list[EmailMessage] = field(default_factory=list)
+    delivered: anyio.Event = field(default_factory=anyio.Event)
+
+    def compose(self, email: OutboxEmail, order: Order) -> EmailMessage | None:
+        if not self.has_recipient:
+            return None
+        return EmailMessage(
+            id=email.id, kind=email.kind, to=(order.payer_email,), subject="Oi", html="<p>Oi</p>", text="Oi"
+        )
+
+    async def send(self, message: EmailMessage) -> None:
+        if self.failures:
+            raise self.failures.pop()
+        self.sent.append(message)
+        if len(self.sent) == len(EmailKind):
+            self.delivered.set()
+
+
+async def _paid_order(world: World) -> None:
+    placed = await world.checkout.place_order(PlaceOrderFactory.build(), idempotency_key=uuid4(), client_ip="::1")
+    _ = await world.payment_events.handle(PaymentEventFactory.build(order_id=placed.order.id))
+
+
+def _worker(world: World, mail: FakeMail) -> EmailOutboxWorker:
+    return EmailOutboxWorker(outbox=world.outbox, orders=world.orders, composer=mail, service=mail)
+
+
+async def _pending(world: World, *, after: timedelta) -> int:
+    return len(await world.outbox.due_emails(now=datetime.now(UTC) + after, limit=50))
+
+
+async def test_sends_each_email_once(world: World) -> None:
+    await _paid_order(world)
+    mail = FakeMail()
+    worker = _worker(world, mail)
+    assert await worker.process_due() == 2
+    assert await worker.process_due() == 0
+    assert {message.kind for message in mail.sent} == set(EmailKind)
+
+
+async def test_retries_with_backoff(world: World) -> None:
+    await _paid_order(world)
+    mail = FakeMail(failures=[EmailDeliveryError("http_503", retryable=True)] * 2)
+    assert await _worker(world, mail).process_due() == 2
+    assert mail.sent == []
+    assert await _pending(world, after=timedelta(seconds=20)) == 0
+    assert await _pending(world, after=timedelta(seconds=40)) == 2
+
+
+async def test_gives_up_on_permanent_failures_and_missing_recipients(world: World) -> None:
+    await _paid_order(world)
+    mail = FakeMail(failures=[EmailDeliveryError("http_422", retryable=False)] * 2)
+    assert await _worker(world, mail).process_due() == 2
+    assert await _pending(world, after=timedelta(days=30)) == 0
+    await _paid_order(world)
+    assert await _worker(world, FakeMail(has_recipient=False)).process_due() == 2
+    assert await _pending(world, after=timedelta(days=30)) == 0
+
+
+async def test_attempts_are_capped(world: World) -> None:
+    await _paid_order(world)
+    far_past = datetime.now(UTC) - timedelta(days=1)
+    for _ in range(MAX_ATTEMPTS):
+        mail = FakeMail(failures=[EmailDeliveryError("ReadTimeout", retryable=True)] * 2)
+        assert await _worker(world, mail).process_due() == 2
+        for email in await world.outbox.due_emails(now=datetime.now(UTC) + timedelta(days=1), limit=10):
+            async with world.database.transaction() as connection:
+                _ = await connection.execute(
+                    "UPDATE email_outbox SET next_attempt_at = :at WHERE id = :id",
+                    {"at": far_past.isoformat(timespec="microseconds"), "id": str(email.id)},
+                )
+    assert await _pending(world, after=timedelta(days=30)) == 0
+
+
+async def test_running_worker_reacts_to_wake(world: World) -> None:
+    mail = FakeMail()
+    worker = _worker(world, mail)
+    async with anyio.create_task_group() as tasks:
+        _ = tasks.start_soon(worker.run)
+        await anyio.sleep(0.05)
+        await _paid_order(world)
+        worker.wake()
+        with anyio.fail_after(5):
+            await mail.delivered.wait()
+        tasks.cancel_scope.cancel()
+    assert len(mail.sent) == 2
+
+
+async def test_worker_survives_a_storage_failure(world: World) -> None:
+    worker = _worker(world, FakeMail())
+    await world.database.close()
+    with anyio.move_on_after(0.1) as scope:
+        await worker.run()
+    assert scope.cancelled_caught
