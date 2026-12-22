@@ -104,3 +104,19 @@ for (const [name, viewport] of Object.entries({
     await expect(page.getByTestId('confirm-item')).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('voltar da mochila vazia para a lojinha leva o foco junto', async ({ page }) => {
+  await mockCatalog(page);
+  const shopHeading = page.getByRole('heading', { name: 'Lojinha', exact: true });
+  await page.goto('/mochila');
+  // Na primeira vez o Press Start ainda está pendente; na segunda, não.
+  for (let visit = 0; visit < 2; visit += 1) {
+    await page.getByRole('link', { name: 'Ir para a lojinha' }).press('Enter');
+    await expect(shopHeading).toBeFocused();
+    await expect(shopHeading).toBeInViewport();
+    await page
+      .getByRole('link', { name: /mochila/i })
+      .first()
+      .click();
+  }
+});

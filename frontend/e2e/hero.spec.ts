@@ -212,7 +212,7 @@ test('na fonte dos títulos, o C não parece O e o 2 não parece 8', async ({ pa
       );
     };
     // Fração da tinta que os dois desenhos têm em comum: 1 seria o mesmo desenho.
-    return ['CO', '28'].map((pair) => {
+    return ['CO', '28', '17'].map((pair) => {
       const [first = [], second = []] = Array.from(pair, ink);
       const shared = first.filter((on, pixel) => on && second[pixel]).length;
       const total = first.filter((on, pixel) => on || second[pixel]).length;

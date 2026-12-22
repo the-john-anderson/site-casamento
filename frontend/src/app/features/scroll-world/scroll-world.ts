@@ -10,6 +10,7 @@ import {
   viewChildren,
 } from '@angular/core';
 
+import { focusHeading } from '../../core/platform/focus-heading';
 import { Button, CoupleNames, Icon, Motion, PixelFrame } from '../../shared';
 import { actFill, captionAt, loadOrder } from './frame-math';
 import { FrameStore } from './frame-store';
@@ -89,9 +90,7 @@ export class ScrollWorld {
     }
     event.preventDefault();
     shop.scrollIntoView({ behavior: 'instant', block: 'start' });
-    const target = shop.querySelector<HTMLElement>('h2') ?? shop;
-    target.tabIndex = -1;
-    target.focus({ preventScroll: true });
+    focusHeading(shop);
   }
 
   /** O link do altar existe desde o começo: focá-lo pelo teclado leva a história até ele. */

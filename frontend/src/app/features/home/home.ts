@@ -1,7 +1,8 @@
 import { ViewportScroller } from '@angular/common';
 import { afterNextRender, Component, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
+import { focusHeading } from '../../core/platform/focus-heading';
 import { CatalogStore } from '../../core/state/catalog.store';
 import { Mural } from '../mural/mural';
 import { PressStart } from '../press-start/press-start';
@@ -32,8 +33,10 @@ export class Home {
   protected readonly pressStart = inject(PressStartState);
 
   constructor() {
+    const route = inject(ActivatedRoute).snapshot;
     // Com o Press Start já fechado, o convidado veio de dentro do site e o roteador cuida da rolagem.
-    const section = this.pressStart.open() ? linkedSection(inject(ActivatedRoute).snapshot) : null;
+    const section = this.pressStart.open() ? linkedSection(route) : null;
+    const previousPage = inject(Router).currentNavigation()?.previousNavigation ?? null;
     if (section !== null) {
       this.pressStart.dismiss();
     }
@@ -43,6 +46,11 @@ export class Home {
       const loaded = catalog.load();
       if (section !== null) {
         void scrollToSection(scroller, section, loaded);
+      }
+      // O link clicado sumiu com a página anterior e levou o foco junto.
+      const shop = document.getElementById('lojinha');
+      if (shop && previousPage !== null && route.fragment === 'lojinha') {
+        focusHeading(shop);
       }
     });
   }
