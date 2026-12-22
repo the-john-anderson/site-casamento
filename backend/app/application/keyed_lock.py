@@ -12,6 +12,9 @@ class KeyedLock[K]:
     def __init__(self) -> None:
         self._entries: dict[K, tuple[asyncio.Lock, int]] = {}
 
+    def is_held(self, key: K) -> bool:
+        return key in self._entries
+
     @asynccontextmanager
     async def hold(self, key: K) -> AsyncGenerator[None]:
         lock, users = self._entries.get(key, (asyncio.Lock(), 0))

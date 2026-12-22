@@ -13,7 +13,8 @@ Fonte da verdade entre `backend/` e `frontend/`. Base: mesma origem, prefixo `/a
 - **Slugs**: `validation` 422, `unknown-item` 422, `message-rejected` 422, `immortal-needs-message` 422,
   `below-floor` 422, `above-limit` 422, `installments-invalid` 422, `idempotency-key-missing` 400,
   `idempotency-conflict` 409, `payment-declined` 402, `payment-unavailable` 503, `rate-limited` 429 (+ `Retry-After`),
-  `payload-too-large` 413, `not-found` 404, `unauthorized` 401, `forbidden` 403, `internal` 500.
+  `payload-too-large` 413, `not-found` 404, `method-not-allowed` 405 (+ `Allow`), `unauthorized` 401,
+  `forbidden` 403, `internal` 500.
 - Toda resposta leva `X-Request-ID`.
 
 ## `GET /api/health` e `GET /api/ready`
@@ -91,6 +92,11 @@ Tempo esgotado ao falar com o gateway é ambíguo: o pedido segue `pending` e **
 ## `GET /api/orders/{id}`
 
 `OrderView` (cookie). Usado no fallback de polling (a cada 3 s) e ao recarregar a tela.
+
+Pix `pending` com `pix: null` é um QR Code que o gateway não entregou a tempo. Nesse caso o `GET` responde na hora, sem
+esperar o gateway, e dispara em segundo plano uma nova consulta (no máximo uma por pedido a cada 10 s; nunca outra
+cobrança). O código aparece em um `GET` seguinte. O SSE não avisa dessa chegada, porque o status não muda: enquanto
+`pix` for `null`, o cliente mantém o polling mesmo com o SSE aberto.
 
 ## `GET /api/orders/{id}/events`
 

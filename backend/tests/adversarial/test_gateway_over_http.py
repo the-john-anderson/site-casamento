@@ -1,5 +1,6 @@
 """Asaas e Resend quebrando de verdade, vistos por quem está comprando: uma cobrança no máximo, sempre."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -117,6 +118,24 @@ async def test_a_bad_qr_code_does_not_lose_the_charge(shop: Production, qr_code:
     shop.network.answers["search"] = reply(200, {"data": [{"id": "pay_1"}]})
     assert '"copy_paste":"00020126"' in (await shop.order(key=key)).text
     assert shop.charges() == 1
+
+
+@pytest.mark.parametrize("lost", ["payments", "qr_code"])
+async def test_following_the_order_brings_the_missing_qr_code(shop: Production, lost: str) -> None:
+    """Quem só acompanha o pedido, sem repetir a compra, também recebe o QR Code."""
+    shop.network.answers[lost] = httpx.ReadTimeout("demorou")
+    created = await shop.order()
+    assert as_object(created)["pix"] is None
+    shop.network.answers["qr_code"] = reply(200, QR_CODE)
+    shop.network.answers["search"] = reply(200, {"data": [{"id": "pay_1"}]})
+    path = f"/api/orders/{order_id_of(created)}"
+    async with asyncio.timeout(5):
+        while '"copy_paste":"00020126"' not in (followed := await shop.client.get(path)).text:
+            assert followed.status_code == 200
+            await asyncio.sleep(0.01)
+    assert shop.charges() == 1
+    (search,) = shop.network.sent("search")
+    assert search.url.params["externalReference"] == str(order_id_of(created))
 
 
 @pytest.mark.parametrize("value", ["319.99", "320.01", "0", "-320.00", "3.2e999999", "null"])

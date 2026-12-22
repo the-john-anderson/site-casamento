@@ -34,8 +34,12 @@ USER 10001:10001
 CMD ["/usr/local/bin/sqlite_backup.sh"]
 
 FROM python AS runtime
+# As correções de segurança do Debian saem antes de a imagem base ser refeita.
 # O pip não é usado em runtime: sem ele, há menos superfície de ataque.
-RUN python -m pip uninstall --yes pip \
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes pip \
     && groupadd --gid 10001 app \
     && useradd --uid 10001 --gid app --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app \
     && install --directory --owner app --group app --mode 0700 /data

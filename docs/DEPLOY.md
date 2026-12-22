@@ -16,6 +16,27 @@ O servidor não abre nenhuma porta para a internet além do SSH: quem chama a Cl
 **Tenha em mãos:** e-mail da faculdade, conta no GitHub, conta MEI para o Asaas e um gerenciador de senhas para os
 segredos.
 
+## Configuração do repositório
+
+Faça uma vez, assim que o repositório existir no GitHub. Sem isto, o CI roda, mas não impede ninguém de publicar código
+reprovado.
+
+- [ ] **Visibilidade e plano.** No GitHub Free, a proteção de branch só funciona em repositório **público**. Em
+      repositório privado é preciso o GitHub Pro, que vem no [Student Pack](https://education.github.com/pack).
+- [ ] **Proteção da `main`**, em **Settings > Branches**: exigir pull request, exigir que as checagens passem, proibir
+      `force push` e exclusão, e não permitir exceção para administradores (**Do not allow bypassing**). Se só uma pessoa
+      mexe no código, deixe em zero as aprovações exigidas: o GitHub não deixa aprovar o próprio PR.
+- [ ] **Checagens obrigatórias**, com estes nomes exatos. Elas só aparecem na busca depois de rodarem uma vez:
+  - `Backend / qualidade`, `Backend / testes` e `Scripts`
+  - `Frontend / qualidade`, `Frontend / testes`, `Frontend / build` e `E2E (docker compose + Playwright)`
+  - `pip-audit`, `npm audit`, `Semgrep (OWASP)`, `gitleaks`, `Workflows e configuração` e `Trivy (imagens)`
+- [ ] **Dependabot alerts** e **Dependabot security updates** ligados em **Settings > Advanced Security**. O
+      `.github/dependabot.yml` só ajusta os PRs de segurança; quem os liga é esta tela.
+- [ ] **[Renovate](https://github.com/apps/renovate)** instalado só neste repositório. É ele que abre os PRs de versão nova.
+- [ ] **Teste:** abra um PR com um erro de lint e confirme que o botão de merge fica bloqueado.
+
+Renomeou um job do CI? Troque o nome aqui e na proteção: uma checagem que não existe mais bloqueia todos os PRs.
+
 ## 1. Servidor na Azure
 
 1. Ative a [Azure for Students](https://azure.microsoft.com/free/students/) com o e-mail da faculdade. Não pede cartão.
@@ -45,11 +66,23 @@ segredos.
 6. Instale o Docker Engine e o plugin Compose pelo
    [guia oficial do Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Depois rode `sudo usermod -aG docker noivos`,
    saia e entre de novo. `docker compose version` precisa responder.
-7. Baixe o projeto. Se o repositório for privado, crie antes uma
-   [deploy key](https://docs.github.com/authentication/connecting-to-github-with-ssh/managing-deploy-keys) só de leitura.
+7. Baixe o projeto. Se o repositório for público:
+
+   ```bash
+   git clone https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git site-casamento
+   ```
+
+   Se for privado, crie antes uma
+   [deploy key](https://docs.github.com/authentication/connecting-to-github-with-ssh/managing-deploy-keys) só de leitura e
+   use o endereço SSH:
 
    ```bash
    git clone git@github.com:SEU_USUARIO/SEU_REPOSITORIO.git site-casamento
+   ```
+
+   Nos dois casos, crie o `.env`:
+
+   ```bash
    cd site-casamento
    cp .env.example .env && chmod 600 .env
    ```
@@ -237,16 +270,27 @@ Dentro do container, com o nome do backup escolhido:
 
 ```sh
 ls -1 /backups
-gzip -dc /backups/pokemart-AAAAMMDDTHHMMSSZ.db.gz > /data/restaurado.db
-sqlite3 /data/restaurado.db 'PRAGMA integrity_check;'   # precisa responder "ok"
+arquivo=/backups/pokemart-AAAAMMDDTHHMMSSZ.db.gz
+rm -f /data/restaurado.db
+gzip -t "$arquivo" && gzip -dc "$arquivo" > /data/restaurado.db \
+  && sqlite3 /data/restaurado.db 'PRAGMA integrity_check; SELECT count(*) FROM orders;'
+```
+
+A resposta precisa ser `ok` e, na linha de baixo, um número de pedidos que faça sentido. **Qualquer outra coisa, pare**:
+saia com `exit` e suba o site como estava. Deu certo? Troque o banco, ainda dentro do container:
+
+```sh
 antes="/data/antes-$(date +%s)"
-mkdir "$antes" && mv /data/pokemart.db* "$antes"/
-mv /data/restaurado.db /data/pokemart.db
+test -s /data/restaurado.db && mkdir "$antes" && mv /data/pokemart.db* "$antes"/ \
+  && mv /data/restaurado.db /data/pokemart.db
 exit
 ```
 
 E de volta ao servidor: `docker compose up --detach --wait`. O `mv` com `*` é importante: os arquivos `-wal` e `-shm`
-antigos, junto do banco restaurado, o corromperiam. Pedidos feitos depois do backup não voltam; confira-os no Asaas.
+antigos, junto do banco restaurado, o corromperiam.
+
+Pedidos feitos depois do backup somem, e os pagos ou estornados depois dele voltam ao estado antigo: o Asaas já entregou
+esses avisos e não os repete sozinho. Compare os pendentes e os pagos do `/admin` com o extrato do Asaas.
 
 Se o backup está só no seu computador, mande-o antes para o servidor:
 
@@ -264,9 +308,13 @@ cd site-casamento
 docker compose exec -e BACKUP_INTERVAL_SECONDS=0 backup sqlite_backup.sh
 git rev-parse --short HEAD          # anote: é para onde voltar
 git pull --ff-only
-docker compose up --detach --build --wait
+docker compose build --no-cache
+docker compose up --detach --wait
 docker image prune --force
 ```
+
+O `--no-cache` é necessário: sem ele, as correções de segurança do Alpine e do Debian ficam congeladas no cache, e o CI
+aprova imagens mais novas que as do servidor.
 
 O site fica alguns segundos fora do ar. Se algo quebrar, volte ao commit anotado:
 
@@ -280,8 +328,16 @@ depois: `git switch main`.
 
 Trocou artes? Em **Caching > Configuration**, na Cloudflare, use **Purge Everything**.
 
-O Ubuntu instala correções de segurança sozinho, mas algumas pedem reinício: uma vez por mês, rode `sudo reboot`. O site
-volta sozinho.
+Uma vez por mês, mesmo sem versão nova, reconstrua as imagens para receber as correções de segurança, limpe o cache antigo
+e reinicie, porque algumas correções do Ubuntu, que ele instala sozinho, só valem depois disso. O site volta sozinho.
+
+```bash
+docker compose build --no-cache
+docker compose up --detach --wait
+docker image prune --force
+docker builder prune --force --filter until=168h
+sudo reboot
+```
 
 ## 10. Quando algo der errado
 

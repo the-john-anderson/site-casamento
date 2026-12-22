@@ -345,6 +345,16 @@ class Order(DomainModel):
     def total(self) -> Decimal:
         return self.gifts_total + self.immortal_total
 
+    @property
+    def lacks_pix_code(self) -> bool:
+        """Falta o QR Code de uma cobrança Pix que existe ou pode existir."""
+        return (
+            self.method is PaymentMethod.PIX
+            and self.pix is None
+            and self.status is OrderStatus.PENDING
+            and self.charge_state is not ChargeState.NOT_CHARGED
+        )
+
 
 class NewOrder(DomainModel):
     order: Order

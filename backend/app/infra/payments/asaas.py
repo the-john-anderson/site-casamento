@@ -159,7 +159,7 @@ class AsaasPaymentGateway:
         return Charge(payment_id=payment.id, installment_id=payment.installment, pix=pix)
 
     async def _fetch_pix(self, payment_id: str) -> PixCode | None:
-        """Sem QR Code a cobrança continua valendo: o pedido segue pendente e a repetição da chave busca de novo."""
+        """Sem QR Code a cobrança continua valendo: o pedido segue pendente e o código é buscado de novo depois."""
         try:
             response = await self._read(f"/v3/payments/{payment_id}/pixQrCode", None)
         except PaymentUnavailableError:

@@ -49,7 +49,9 @@ O script extrai 72 frames no total, reduz a paleta, amplia sem borrar para 960x5
 
 Um objeto por imagem, centralizado, visto de frente ou em leve 3/4, sem sombra no chão e sem texto. Gere quadrado, em
 1024x1024. O resultado final é **WebP de 128x128 com fundo transparente**: o script recorta, centraliza e converte. Se o
-gerador não entregar transparência, peça fundo de **uma cor só** que não apareça no objeto; o script remove.
+gerador não entregar transparência, peça fundo de **uma cor só** que não apareça no objeto, como verde-limão: o script
+apaga essa cor na imagem toda, inclusive dentro do objeto. Nesse caso prefira PNG, porque o JPG mistura as cores na
+borda, e confira cada sprite antes de publicar: se sobrar um contorno da cor do fundo, gere de novo com bordas nítidas.
 
 Comece todos os prompts com: *"Sprite de item de RPG em pixel art 16-bit original, contorno escuro, paleta vibrante,
 objeto único centralizado, fundo transparente:"*

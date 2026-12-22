@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.application.mural import MuralService
     from app.application.orders import OrderQueries
     from app.application.payment_events import PaymentEventService
+    from app.application.pix_recovery import PixRecovery
     from app.infra.security.rate_limit import SlidingWindowLimiter
 
 type ClientIpResolver = Callable[[str | None, Headers], str]
@@ -53,6 +54,7 @@ class Services:
     order_queries: OrderQueries
     order_streams: OrderStreams
     payment_events: PaymentEventService
+    pix_recovery: PixRecovery
     mural: MuralService
     admin: AdminService
     authenticate_admin: AdminAuthenticate

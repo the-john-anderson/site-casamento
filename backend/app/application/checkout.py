@@ -31,7 +31,6 @@ from app.domain.models import (
     Order,
     OrderId,
     OrderStatus,
-    PaymentMethod,
     PlaceOrder,
 )
 from app.domain.moderation import clean_message, clean_nickname
@@ -162,12 +161,22 @@ class CheckoutService:
             if await self._orders.claim_charge(order.id):
                 await self._charge(order, command, client_ip=client_ip)
             return
-        missing_pix = order.method is PaymentMethod.PIX and order.pix is None
-        if order.charge_state is ChargeState.CREATED and not missing_pix:
+        if order.charge_state is ChargeState.CREATED and not order.lacks_pix_code:
             return
         # Ambíguo, interrompido no meio (in_flight sem dono) ou Pix sem QR Code: só consulta, nunca cobra de novo.
         if not await self._reconcile(order) and order.charge_state is ChargeState.IN_FLIGHT:
             await self._orders.set_charge_state(order.id, ChargeState.AMBIGUOUS)
+
+    async def recover_pix_code(self, order_id: OrderId) -> None:
+        """Consulta de novo o Pix que ficou sem QR Code. Nunca cria cobrança."""
+        key = await self._orders.idempotency_key(order_id)
+        # Com a trava ocupada já há uma cobrança ou consulta deste pedido em andamento: entrar na fila só a alongaria.
+        if key is None or self._locks.is_held(key):
+            return
+        async with self._locks.hold(key):
+            order = await self._reload(order_id)
+            if order.lacks_pix_code:
+                _ = await self._reconcile(order)
 
     async def _reconcile(self, order: Order) -> bool:
         """Procura a cobrança no gateway pela referência do pedido e guarda o que achar."""

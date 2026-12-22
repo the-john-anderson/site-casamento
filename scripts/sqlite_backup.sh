@@ -18,16 +18,7 @@
 #
 # Saída: 0 = backup feito; 3 = o banco ainda não existe; outro valor = falha. Uma falha nunca apaga backups antigos.
 #
-# RESTAURAÇÃO (ajuste os caminhos):
-#   1. Pare o backend e o backup:      docker compose stop
-#   2. Confira o arquivo escolhido:    gzip -t /backups/pokemart-AAAAMMDDTHHMMSSZ.db.gz
-#   3. Extraia ao lado do banco:       gzip -dc /backups/pokemart-AAAAMMDDTHHMMSSZ.db.gz > /data/restaurado.db
-#   4. Confira a cópia:                sqlite3 /data/restaurado.db 'PRAGMA integrity_check;'     (deve dizer "ok")
-#   5. Guarde o banco atual:           mkdir /data/antes && mv /data/pokemart.db* /data/antes/
-#      O -wal e o -shm antigos PRECISAM sair junto: misturados ao banco restaurado, eles o corrompem.
-#   6. Ponha a cópia no lugar:         mv /data/restaurado.db /data/pokemart.db
-#   7. Devolva o dono, se preciso:     chown UID_DO_BACKEND /data/pokemart.db
-#   8. Suba de novo:                   docker compose up -d
+# Para restaurar, siga a seção "Restaurar" de docs/DEPLOY.md.
 
 set -euo pipefail
 umask 077

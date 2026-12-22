@@ -11,7 +11,7 @@ from hashlib import sha256
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 import pixel_postprocess as pipeline
 from pixel_postprocess import FrameOptions, MediaError
@@ -255,6 +255,40 @@ def test_sprites_are_cropped_and_transparent(tmp_path: Path) -> None:
         rounded = image.convert("RGBA")
     assert rounded.getpixel((0, 0)) == (0, 0, 0, 0)
     assert rounded.getpixel((64, 64)) == (30, 30, 200, 255)
+
+
+@pytest.mark.parametrize(("suffix", "blur"), [("png", 0), ("png", 1), ("jpg", 0)])
+def test_flat_background_leaves_no_halo_nor_filled_hole(tmp_path: Path, suffix: str, blur: int) -> None:
+    """O fundo visto por um furo some, e a borda borrada não vira um contorno da cor do fundo."""
+    image = Image.new("RGB", (1024, 1024), (0, 255, 0))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((162, 162, 861, 861), fill=(200, 30, 30))
+    draw.ellipse((412, 412, 611, 611), fill=(0, 255, 0))
+    source = tmp_path / f"a.{suffix}"
+    image.filter(ImageFilter.GaussianBlur(blur)).save(source)
+
+    sprite = pipeline.normalize_sprite(source)
+
+    colors = sprite.getcolors(128 * 128)
+    assert colors is not None
+    visible = [cast("tuple[int, int, int, int]", color) for _, color in colors]
+    assert [color for color in visible if color[3] > 0 and color[1] > color[0]] == []
+    assert sprite.getpixel((64, 64)) == (0, 0, 0, 0)
+    red = cast("tuple[int, int, int, int]", sprite.getpixel((64, 20)))
+    assert red[3] == 255
+    assert red[0] > 150
+
+
+def test_small_flat_sprite_keeps_its_outline(tmp_path: Path) -> None:
+    """Numa imagem já em 128x128, o contorno de 1 pixel não é aparado."""
+    image = Image.new("RGB", (128, 128), (0, 255, 0))
+    ImageDraw.Draw(image).rectangle((0, 20, 127, 127), fill=(200, 30, 30), outline=(20, 20, 20))
+    image.putpixel((0, 127), (0, 255, 0))
+    image.putpixel((127, 127), (0, 255, 0))
+    image.save(tmp_path / "a.png")
+    sprite = pipeline.normalize_sprite(tmp_path / "a.png")
+    assert sprite.getpixel((64, 20)) == (20, 20, 20, 255)
+    assert sprite.getpixel((64, 21)) == (200, 30, 30, 255)
 
 
 def test_sprites_fail_without_writing(tmp_path: Path) -> None:

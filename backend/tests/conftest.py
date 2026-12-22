@@ -16,6 +16,7 @@ from app.application.checkout import CheckoutService, OrderLimits
 from app.application.mural import MuralService
 from app.application.orders import OrderQueries
 from app.application.payment_events import PaymentEventService
+from app.application.pix_recovery import PixRecovery
 from app.domain.errors import UnauthorizedError
 from app.domain.models import Catalog, OrderId, PaymentCapabilities, PaymentEvent, PaymentMethod
 from app.infra.catalog import load_catalog
@@ -84,6 +85,7 @@ class World:
     gateway: MockPaymentGateway
     checkout: CheckoutService
     payment_events: PaymentEventService
+    pix_recovery: PixRecovery
     signals: SignalRecorder
     streams: OrderStreams
     rate_limits: RateLimits
@@ -144,6 +146,7 @@ def build_world(
         fingerprint_key=SecretStr("chave-de-teste"),
     )
     payment_events = PaymentEventService(orders=orders, notifier=signals, email_worker=signals)
+    pix_recovery = PixRecovery(checkout)
     queries = OrderQueries(orders)
     streams = OrderStreams(
         queries=queries, notifier=signals, slots=StreamSlots(total=4, per_key=2), max_seconds=30, ping_seconds=15
@@ -168,6 +171,7 @@ def build_world(
         order_queries=queries,
         order_streams=streams,
         payment_events=payment_events,
+        pix_recovery=pix_recovery,
         mural=MuralService(SqliteMuralRepository(database)),
         admin=AdminService(SqliteAdminRepository(database)),
         authenticate_admin=_authenticate,
@@ -185,6 +189,7 @@ def build_world(
         gateway=gateway,
         checkout=checkout,
         payment_events=payment_events,
+        pix_recovery=pix_recovery,
         signals=signals,
         streams=streams,
         rate_limits=rate_limits,

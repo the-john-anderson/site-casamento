@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
-from PIL import Image, ImageChops, ImageDraw, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageFilter, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "frontend" / "public" / "assets"
@@ -412,15 +412,22 @@ def process_videos(videos: list[Path], output: Path, options: FrameOptions) -> i
 
 
 def remove_flat_background(image: Image.Image, name: str) -> Image.Image:
-    """Torna transparente o fundo liso ligado aos cantos (geradores de imagem raramente entregam alfa)."""
+    """Torna transparente a cor do fundo liso na imagem toda, inclusive num furo (a alça de uma caneca)."""
     corners = [(0, 0), (image.width - 1, 0), (0, image.height - 1), (image.width - 1, image.height - 1)]
     colors = [cast("tuple[int, int, int, int]", image.getpixel(corner)) for corner in corners]
     if any(abs(a - b) > BACKGROUND_TOLERANCE for color in colors for a, b in zip(color, colors[0], strict=True)):
         message = f"{name}: sem transparência e com fundo irregular. Use fundo transparente ou de uma cor só."
         raise MediaError(message)
-    for corner in corners:
-        if image.getpixel(corner) != (0, 0, 0, 0):
-            ImageDraw.floodfill(image, corner, (0, 0, 0, 0), thresh=BACKGROUND_TOLERANCE)
+    pixels = image.convert("RGB")
+    mask = Image.new("L", image.size, OPAQUE)
+    for color in set(colors):
+        red, green, blue = ImageChops.difference(pixels, Image.new("RGB", image.size, color[:3])).split()
+        distance = ImageChops.add(ImageChops.add(red, green), blue)
+        away = distance.point([OPAQUE if value > BACKGROUND_TOLERANCE else 0 for value in range(256)])
+        mask = ImageChops.darker(mask, away)
+    # Na borda, a cor do fundo se mistura à do objeto: apara até um quarto de pixel do sprite final.
+    trim = max(image.size) // SPRITE_SIZE // 4
+    image.putalpha(mask.filter(ImageFilter.MinFilter(2 * trim + 1)))
     return image
 
 

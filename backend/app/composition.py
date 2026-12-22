@@ -19,6 +19,7 @@ from app.application.mural import MuralService
 from app.application.order_sweeper import OrderSweeper
 from app.application.orders import OrderQueries
 from app.application.payment_events import PaymentEventService
+from app.application.pix_recovery import PixRecovery
 from app.domain.models import PaymentCapabilities, PaymentMethod
 from app.infra.catalog import load_catalog
 from app.infra.db.admin import SqliteAdminRepository
@@ -78,6 +79,7 @@ def build_services(settings: Settings) -> Services:
         service=_build_email_service(settings, client),
     )
     sweeper = OrderSweeper(checkout=checkout, notifier=notifier)
+    pix_recovery = PixRecovery(checkout)
     queries = OrderQueries(orders)
 
     @asynccontextmanager
@@ -85,7 +87,11 @@ def build_services(settings: Settings) -> Services:
         async with client:
             await database.open()
             try:
-                workers = {"email_worker": email_worker.run, "order_sweeper": sweeper.run}
+                workers = {
+                    "email_worker": email_worker.run,
+                    "order_sweeper": sweeper.run,
+                    "pix_recovery": pix_recovery.run,
+                }
                 async with _background(workers):
                     with _on_stop_signal(notifier.close):
                         yield
@@ -114,6 +120,7 @@ def build_services(settings: Settings) -> Services:
             ping_seconds=settings.sse_ping_seconds,
         ),
         payment_events=PaymentEventService(orders=orders, notifier=notifier, email_worker=email_worker),
+        pix_recovery=pix_recovery,
         mural=MuralService(SqliteMuralRepository(database)),
         admin=AdminService(SqliteAdminRepository(database)),
         authenticate_admin=_build_admin_auth(settings, client),

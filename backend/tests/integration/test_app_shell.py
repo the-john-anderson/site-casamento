@@ -45,7 +45,10 @@ async def test_unknown_routes_and_methods(client: httpx.AsyncClient) -> None:
         "request_id",
         "trace_id",
     }
-    assert (await client.delete("/api/catalog")).status_code == 405
+    refused = await client.delete("/api/catalog")
+    assert refused.status_code == 405
+    assert refused.headers["allow"] == "GET"
+    assert _objects.validate_json(refused.content)["type"] == "urn:pokemart:error:method-not-allowed"
 
 
 async def test_internal_errors_reveal_nothing(client: httpx.AsyncClient, world: World) -> None:

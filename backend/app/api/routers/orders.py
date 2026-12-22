@@ -59,7 +59,9 @@ def build_orders_router(services: Services) -> APIRouter:
 
     @router.get("/{order_id}", openapi_extra=requires(ORDER_TOKEN), responses=follow_errors)
     async def get_order(order_id: UUID, order_token: OrderToken = None) -> OrderView:
-        return OrderView.build(await services.order_queries.get(OrderId(order_id), order_token))
+        order = await services.order_queries.get(OrderId(order_id), order_token)
+        services.pix_recovery.request(order)
+        return OrderView.build(order)
 
     @router.get(
         "/{order_id}/events",
