@@ -115,7 +115,7 @@ async def test_a_duplicated_key_cannot_show_one_price_and_charge_another(
     assert response.status_code == 201
     order = await world.orders.get(order_id_of(response))
     assert order is not None
-    assert as_object(response)["total"] == f"{order.total:.2f}" == "900.00"
+    assert as_object(response)["total"] == f"{order.total:.2f}" == "901.00"
 
 
 @pytest.mark.parametrize(
@@ -166,7 +166,20 @@ async def test_the_price_list_is_not_negotiable(client: httpx.AsyncClient, extra
     _ = assert_problem(await submit(client, lines=[line]), 422, "validation")
 
 
-@pytest.mark.parametrize("extra", ["total", "gifts_total", "immortal_total", "status", "id", "paid_at", "charge_state"])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "total",
+        "gifts_total",
+        "immortal_total",
+        "status",
+        "id",
+        "paid_at",
+        "charge_state",
+        "privacy_accepted_at",
+        "anonymized_at",
+    ],
+)
 async def test_server_side_fields_cannot_be_sent(client: httpx.AsyncClient, extra: str) -> None:
     _ = assert_problem(await submit(client, **{extra: "0.01"}), 422, "validation")
 

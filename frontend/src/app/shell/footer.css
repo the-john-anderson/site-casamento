@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+footer {
+  border-top: 3px solid var(--pm-ink);
+  background: var(--md-surface-dim);
+  color: var(--md-on-surface-variant);
+  padding-block: 1.75rem calc(1.75rem + var(--pm-pills-bottom));
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.meta {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.couple {
+  --icon-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--md-on-surface);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.couple pm-icon {
+  color: var(--md-tertiary);
+}
+
+.note {
+  font-size: var(--text-caption);
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pm-touch);
+  color: var(--md-on-surface);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@media (hover: hover) {
+  .legal a:hover {
+    color: var(--md-primary);
+  }
+}

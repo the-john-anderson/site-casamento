@@ -1,6 +1,14 @@
+import { type MessageFields } from '../core/state/order-draft.store';
+
 /** Respostas JSON válidas segundo docs/API_CONTRACT.md, para os testes. */
 export const ORDER_ID = '0198a5b2-1111-7000-8000-000000000001';
 export const MURAL_ID = '0198a5b2-2222-7000-8000-000000000002';
+
+export const WITHOUT_MESSAGE: MessageFields = {
+  immortal_tier: 'none',
+  message: null,
+  nickname: null,
+};
 
 export const catalogJson = {
   categories: [
@@ -15,7 +23,7 @@ export const catalogJson = {
       name: 'Sofá da Soneca Lendária',
       description: 'Só acorda com cheiro de pizza.',
       price: '3200.00',
-      sprite: 'sofa-soneca.webp',
+      sprite: 'sofa-soneca',
       captions: [
         { min_percent: 1, text: 'Um botão do sofá.' },
         { min_percent: 100, text: 'Sofá inteiro!' },
@@ -29,7 +37,7 @@ export const catalogJson = {
       name: 'Kit Emergência Queimei o Jantar',
       description: 'Chega em 50 minutos.',
       price: '40.00',
-      sprite: 'kit-ifood.webp',
+      sprite: 'kit-ifood',
       captions: [{ min_percent: 1, text: 'O sachê de ketchup.' }],
       overkill_caption: 'Pediu sobremesa.',
       upsell: true,
@@ -41,6 +49,7 @@ export const catalogJson = {
   ],
   default_percent: 35,
   immortal_tiers: [
+    { id: 'common', name: 'Recado Comum', price: '1.00', description: 'No mural.' },
     { id: 'gold', name: 'Recado Imortal Dourado', price: '50.00', description: 'Dourado.' },
     { id: 'legendary', name: 'Modo Lendário', price: '100.00', description: 'Holográfico.' },
   ],
@@ -80,7 +89,7 @@ export const muralEntryJson = {
   nickname: 'Tia do Pavê',
   message: 'Felicidades!',
   item_names: ['Sofá da Soneca Lendária'],
-  tier: 'none',
+  tier: 'common',
   published_at: '2027-01-01T00:00:00Z',
 };
 

@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from app.api.application import create_app
 from app.composition import build_services
 from app.infra.config import Settings
-from tests.access_tokens import AUDIENCE, KEY, TEAM, certs, public_jwk
+from tests.access_tokens import AUDIENCE, EMAIL, KEY, TEAM, certs, public_jwk
 from tests.factories import pix_payload
 from tests.fake_http import Reply, reply
 
@@ -52,6 +52,7 @@ def production_settings(tmp_path: Path, **changes: object) -> Settings:
         "email_from": "Lojinha <lojinha@loja.test>",
         "couple_emails": "john@example.com,laila@example.com",
         "admin_auth_mode": "cloudflare",
+        "admin_emails": EMAIL,
         "cf_access_team_domain": TEAM,
         "cf_access_aud": AUDIENCE,
         "idempotency_secret": SecretStr(IDEMPOTENCY_SECRET),
@@ -110,7 +111,7 @@ class Production:
         headers = {"Idempotency-Key": key or str(uuid4())}
         return await self.client.post("/api/orders", json=pix_payload(**changes), headers=headers)
 
-    async def webhook(self, event: str, order_id: object, *, value: str = "320.00") -> httpx.Response:
+    async def webhook(self, event: str, order_id: object, *, value: str = "321.00") -> httpx.Response:
         body = (
             f'{{"id":"evt_{uuid4()}","event":"{event}",'
             f'"payment":{{"id":"pay_1","value":{value},"externalReference":"{order_id}"}}}}'

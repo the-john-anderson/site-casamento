@@ -15,12 +15,13 @@ from app.api.services import AdminAuthenticate, ApiOptions, ClientIpResolver, Ra
 from app.application.admin import AdminService
 from app.application.checkout import CheckoutService, OrderLimits
 from app.application.email_worker import EmailOutboxWorker
+from app.application.keyed_lock import KeyedLock
 from app.application.mural import MuralService
 from app.application.order_sweeper import OrderSweeper
 from app.application.orders import OrderQueries
 from app.application.payment_events import PaymentEventService
 from app.application.pix_recovery import PixRecovery
-from app.domain.models import MAX_INSTALLMENTS_OTHER_BRANDS, PaymentCapabilities, PaymentMethod
+from app.domain.models import MAX_INSTALLMENTS_OTHER_BRANDS, OrderId, PaymentCapabilities, PaymentMethod
 from app.infra.catalog import load_catalog
 from app.infra.db.admin import SqliteAdminRepository
 from app.infra.db.database import Database
@@ -35,7 +36,7 @@ from app.infra.payments.asaas_webhook import parse_webhook
 from app.infra.payments.mock import MockPaymentGateway
 from app.infra.security.admin_auth import CloudflareAccessAuthenticator, authenticate_dev_admin
 from app.infra.security.client_ip import resolve_client_ip
-from app.infra.security.rate_limit import SlidingWindowCardBrake, SlidingWindowLimiter, StreamSlots
+from app.infra.security.rate_limit import ClientLimiter, SlidingWindowCardBrake, StreamSlots
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
@@ -72,14 +73,22 @@ def build_services(settings: Settings) -> Services:
         gateway=gateway,
         fingerprint_key=settings.idempotency_secret,
         card_brake=SlidingWindowCardBrake(
-            limit=settings.rate_limit_card_declines, window_seconds=settings.rate_limit_card_declines_window_seconds
+            limit=settings.rate_limit_card_declines,
+            window_seconds=settings.rate_limit_card_declines_window_seconds,
+            # A mesma folga que um endereço já tem para fechar pedidos.
+            client_limit=settings.rate_limit_orders,
         ),
     )
+    # Uma só para a fila de e-mails e a anonimização: é ela que impede um e-mail com dados já apagados.
+    order_locks: KeyedLock[OrderId] = KeyedLock()
     email_worker = EmailOutboxWorker(
         outbox=SqliteEmailOutbox(database),
         orders=orders,
-        composer=ThemedEmailComposer(couple_emails=settings.couple_emails),
+        composer=ThemedEmailComposer(
+            couple_emails=settings.couple_emails, site_url=settings.site_url, contact_email=settings.contact_email
+        ),
         service=_build_email_service(settings, client),
+        order_locks=order_locks,
     )
     sweeper = OrderSweeper(checkout=checkout, notifier=notifier)
     pix_recovery = PixRecovery(checkout)
@@ -118,22 +127,22 @@ def build_services(settings: Settings) -> Services:
         order_streams=OrderStreams(
             queries=queries,
             notifier=notifier,
-            slots=StreamSlots(total=settings.sse_max_streams, per_key=settings.sse_max_streams_per_ip),
+            slots=StreamSlots(total=settings.sse_max_streams, per_client=settings.sse_max_streams_per_ip),
             max_seconds=settings.sse_max_seconds,
             ping_seconds=settings.sse_ping_seconds,
         ),
         payment_events=PaymentEventService(orders=orders, notifier=notifier, email_worker=email_worker),
         pix_recovery=pix_recovery,
         mural=MuralService(SqliteMuralRepository(database)),
-        admin=AdminService(SqliteAdminRepository(database)),
+        admin=AdminService(SqliteAdminRepository(database), order_locks=order_locks),
         authenticate_admin=_build_admin_auth(settings, client),
         parse_webhook=parse_webhook,
         resolve_client_ip=_build_ip_resolver(settings),
         rate_limits=RateLimits(
-            requests=SlidingWindowLimiter(
+            requests=ClientLimiter(
                 limit=settings.rate_limit_requests, window_seconds=settings.rate_limit_requests_window_seconds
             ),
-            orders=SlidingWindowLimiter(
+            orders=ClientLimiter(
                 limit=settings.rate_limit_orders, window_seconds=settings.rate_limit_orders_window_seconds
             ),
         ),

@@ -12,7 +12,7 @@ from app.infra.db.database import Database
 from app.infra.db.rows import fetch_all
 from tests.adversarial.support import ScriptedGateway, as_object, order_id_of, place, submit
 from tests.conftest import WEBHOOK_TOKEN, World, build_world
-from tests.factories import PaymentEventFactory, PlaceOrderFactory, card_payment
+from tests.factories import WITHOUT_MESSAGE, PaymentEventFactory, PlaceOrderFactory, card_payment
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -137,13 +137,23 @@ async def test_the_same_order_across_processes_charges_once(twins: tuple[World, 
     assert stored.pix is not None
 
 
-async def test_one_key_with_two_bodies_has_one_winner(client: httpx.AsyncClient, world: World) -> None:
+@pytest.mark.parametrize(
+    "bodies",
+    [
+        ({"nickname": "Convidado 0"}, {"nickname": "Convidado 1"}),
+        # Preços diferentes: a cobrança sai pelo valor de um dos dois, e só uma vez.
+        ({"immortal_tier": "gold"}, WITHOUT_MESSAGE),
+    ],
+)
+async def test_one_key_with_two_bodies_has_one_winner(
+    client: httpx.AsyncClient, world: World, bodies: tuple[dict[str, object], dict[str, object]]
+) -> None:
     key = str(uuid4())
-    responses = await asyncio.gather(
-        *(submit(client, key=key, nickname=f"Convidado {index % 2}") for index in range(BURST))
-    )
+    responses = await asyncio.gather(*(submit(client, key=key, **bodies[index % 2]) for index in range(BURST)))
     assert sorted({response.status_code for response in responses}) == [201, 409]
-    assert len({order_id_of(response) for response in responses if response.status_code == 201}) == 1
+    winners = [response for response in responses if response.status_code == 201]
+    assert len({order_id_of(response) for response in winners}) == 1
+    assert len({str(as_object(response)["total"]) for response in winners}) == 1
     assert len(world.gateway.charges) == 1
 
 
@@ -161,7 +171,7 @@ async def test_parallel_different_orders_do_not_mix(client: httpx.AsyncClient, w
     )
     for index, response in enumerate(responses):
         assert response.status_code == 201
-        assert as_object(response)["total"] == f"{index + 10}.00"
+        assert as_object(response)["total"] == f"{index + 11}.00"
         stored = await world.orders.get(order_id_of(response))
         assert stored is not None
         assert stored.nickname == f"Convidado {index}"

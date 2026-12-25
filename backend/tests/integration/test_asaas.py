@@ -68,7 +68,7 @@ def _checkout(
     api = FakeHttp(
         {
             CUSTOMERS: [replies.get("customers", reply(200, {"object": "customer", "id": "cus_1"}))],
-            PAYMENTS: [replies.get("payments", reply(200, {"id": "pay_1", "installment": None, "value": 320}))],
+            PAYMENTS: [replies.get("payments", reply(200, {"id": "pay_1", "installment": None, "value": 321}))],
             SEARCH: [replies.get("search", reply(200, {"data": []}))],
             QR_CODE: [replies.get("qr_code", reply(200, QR_BODY))],
         }
@@ -112,9 +112,9 @@ async def test_pix_charge(capabilities: PaymentCapabilities) -> None:
         "dueDate": "2027-05-02",
         "externalReference": str(checkout.order.id),
         "description": "Presente de casamento - John & Laila",
-        "value": 320,
+        "value": 321,
     }
-    assert number_text(payment, "value") == "320.00"
+    assert number_text(payment, "value") == "321.00"
     assert qr_code.content == b""
     for request in checkout.api.requests:
         assert request.headers["access_token"] == API_KEY
@@ -145,21 +145,21 @@ async def test_single_card_charge(capabilities: PaymentCapabilities) -> None:
         "addressNumber": "123",
         "phone": "11999999999",
     }
-    assert body["value"] == 320
+    assert body["value"] == 321
     assert "installmentCount" not in body
     timeouts = TypeAdapter(dict[str, float]).validate_python(request.extensions["timeout"])
     assert timeouts["read"] >= 60
 
 
 async def test_installments_send_only_the_total(capabilities: PaymentCapabilities) -> None:
-    paid = reply(200, {"id": "pay_1", "installment": "ins_1", "value": 106.67})
+    paid = reply(200, {"id": "pay_1", "installment": "ins_1", "value": 107.0})
     checkout = _checkout(capabilities, installments=3, payments=paid)
     charge = await checkout.gateway.create_charge(checkout.order, checkout.command, client_ip=IP)
     assert (charge.payment_id, charge.installment_id) == ("pay_1", "ins_1")
     (request,) = checkout.api.sent(PAYMENTS)
     body = body_of(request)
     assert body["installmentCount"] == 3
-    assert number_text(request, "totalValue") == "320.00"
+    assert number_text(request, "totalValue") == "321.00"
     assert not {"value", "installmentValue"} & set(body)
 
 

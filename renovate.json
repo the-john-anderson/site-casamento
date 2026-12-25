@@ -31,7 +31,7 @@
     {
       "description": "O projeto fica no Python 3.15: trocar de minor exige conferir as wheels de todas as dependências",
       "matchPackageNames": ["python", "public.ecr.aws/docker/library/python"],
-      "allowedVersions": "/^3\\.15(\\.\\d+)?(-slim-trixie)?$/"
+      "allowedVersions": "/^3\\.15(\\.\\d+)?(-alpine\\d+\\.\\d+)?$/"
     },
     {
       "description": "Node só em versões LTS (major par)",
@@ -54,7 +54,7 @@
       "groupName": "uv"
     },
     {
-      "description": "O Pillow aparece no pyproject e no cabeçalho PEP 723 dos scripts: as três versões andam juntas",
+      "description": "O Pillow aparece no pyproject e no cabeçalho PEP 723 de generate_og_image.py: as duas versões andam juntas",
       "matchPackageNames": ["pillow"],
       "groupName": "pillow"
     },

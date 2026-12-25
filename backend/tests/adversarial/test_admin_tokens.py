@@ -32,6 +32,7 @@ ROUTES: Final = (
     ("GET", "/api/admin/orders"),
     ("GET", "/api/admin/mural"),
     ("PATCH", f"/api/admin/mural/{uuid4()}"),
+    ("DELETE", f"/api/admin/orders/{uuid4()}/personal-data"),
 )
 _VOLATILE: Final = ("request_id", "trace_id", "instance")
 
@@ -65,7 +66,7 @@ async def test_every_forgery_fails_the_same_way_on_every_route(shop: Production)
 
 async def test_a_real_token_opens_every_route(shop: Production) -> None:
     codes = [(await _call(shop, method, path, access_token())).status_code for method, path in ROUTES]
-    assert codes == [200, 200, 200, 404]
+    assert codes == [200, 200, 200, 404, 404]
 
 
 async def test_two_headers_are_never_better_than_the_first(shop: Production) -> None:

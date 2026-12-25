@@ -1,5 +1,11 @@
 # Plano de Implementação — Poké Mart de Casamento (John & Laila • 29/05/2027)
 
+> **Documento histórico.** Este é o plano da primeira versão do site. A reforma de dezembro de 2026 trocou várias peças
+> descritas aqui: os vídeos e quadros WebP viraram um mundo desenhado em código, a trilha em arquivo virou um motor
+> musical, o mural passou para antes da lojinha, o recado ficou opcional em três níveis pagos e a barra do topo deu lugar
+> às pílulas. O estado atual está em [README.md](README.md), [docs/API_CONTRACT.md](docs/API_CONTRACT.md) e
+> [docs/ASSETS.md](docs/ASSETS.md).
+
 > **Instrução para o Claude Code:** Execute este plano de ponta a ponta criando o repositório no GitHub, infraestrutura, backend, frontend, suíte de testes adversariais, hooks locais e pipelines de CI/CD. **Não gere nem invente assets finais de arte, vídeo ou música:** utilize placeholders leves e determinísticos para que a aplicação funcione 100% de ponta a ponta. **Somente após concluir todas as etapas com o CI 100% verde**, encerre apresentando ao usuário o checklist final solicitando o envio das imagens, vídeos (Veo) e trilha chiptune gerados no Gemini.
 
 ---
@@ -40,7 +46,7 @@
   - **Upgrade pago do recado principal do pedido** para a seção dedicada **Hall da Fama / Recados Imortais** acima do mural comum:
     - **+R$ 50,00:** *Recado Imortal Dourado* (destaque dourado fixo no Hall da Fama).
     - **+R$ 100,00:** *Modo Lendário* (borda animada / efeito holográfico).
-  - Vendido na brincadeira como *"o recado que o admin não apaga"*, com filtro automático (limite de caracteres, sanitização XSS, bloqueio de links), aviso bem-humorado (*"Vale zoeira, mas respeite a avó"*) e **moderação preservada no `/admin`** (ocultar/reexibir).
+  - Vendido na brincadeira como *"o recado que o admin não apaga"*, com filtro automático (limite de caracteres, sanitização XSS, bloqueio de links), aviso bem-humorado (*"Pode caprichar na humilhação pública dos noivos — só não escreva nada que exija advogado na segunda-feira."*) e **moderação preservada no `/admin`** (ocultar/reexibir).
 - **Pagamentos (Asaas) e Privacidade:**
   - 100% via API (**Pix** e **Cartão de Crédito**) na conta MEI, com os noivos absorvendo 100% das taxas e parcelamento máximo sem juros aceito pela API (respeitando o piso técnico por parcela do gateway).
   - `AsaasPaymentGateway` deve enviar `"notificationDisabled": true` ao criar clientes (`/v3/customers`) para evitar cobrança de notificações nativas, suportar array `split` opcional (`walletId`) e validar `asaas-access-token` com idempotência por `event.id` / `payment.id`.

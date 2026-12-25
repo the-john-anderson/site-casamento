@@ -17,6 +17,7 @@ from app.domain.errors import (
     MessageRejectedError,
     NotFoundError,
     PaymentUnavailableError,
+    PrivacyOutdatedError,
     RateLimitedError,
     UnknownItemError,
 )
@@ -41,9 +42,9 @@ if TYPE_CHECKING:
 _money: TypeAdapter[Decimal] = TypeAdapter(Money)
 
 INVISIBLE = "Tire os caracteres invisíveis ou de controle do texto."
-STACKED = "Esse texto tem acentos demais empilhados. Nada de invocar entidades no mural."
-MARKUP = "Nada de código HTML por aqui, só texto e carinho."
-LINK = "Links não são permitidos no mural."
+STACKED = "Este texto tem acentos empilhados demais. Use a acentuação normal."
+MARKUP = "O texto não pode ter código HTML."
+LINK = "Links não são permitidos no mural. Se for só um ponto final, deixe um espaço depois dele."
 
 
 @pytest.mark.parametrize("cpf", ["12345671300", "12345670240"])
@@ -116,13 +117,19 @@ def test_errors_carry_what_the_layers_above_read() -> None:
     # Sem dizer nada, ninguém pode concluir que não houve cobrança.
     assert [error.not_charged for error in (NotFoundError(), unavailable, limited)] == [False] * 3
     assert RateLimitedError(not_charged=True).not_charged
+    assert PrivacyOutdatedError().not_charged
     delivery = EmailDeliveryError("http_500", retryable=True)
     assert (delivery.reason, str(delivery), delivery.retryable) == ("http_500", "http_500", True)
 
 
 def test_immortal_prices(catalog: Catalog) -> None:
     prices = {tier: str(catalog.immortal_price(tier)) for tier in ImmortalTier}
-    assert prices == {ImmortalTier.NONE: "0.00", ImmortalTier.GOLD: "50.00", ImmortalTier.LEGENDARY: "100.00"}
+    assert prices == {
+        ImmortalTier.NONE: "0.00",
+        ImmortalTier.COMMON: "1.00",
+        ImmortalTier.GOLD: "50.00",
+        ImmortalTier.LEGENDARY: "100.00",
+    }
 
 
 def test_the_unknown_line_is_pointed_out(catalog: Catalog) -> None:
@@ -142,7 +149,7 @@ def test_total_limits_are_inclusive_and_explained(capabilities: PaymentCapabilit
     check_total(limit, capabilities=capabilities, max_total=limit)
     with pytest.raises(BelowFloorError, match=r"^O valor mínimo para pagar é R\$ 5,00\.$"):
         check_total(Decimal("4.99"), capabilities=capabilities, max_total=limit)
-    with pytest.raises(AboveLimitError, match=r"^O valor máximo por pedido é R\$ 100,00\. Obrigado"):
+    with pytest.raises(AboveLimitError, match=r"^O valor máximo por pedido é R\$ 100,00\.$"):
         check_total(Decimal("100.01"), capabilities=capabilities, max_total=limit)
 
 
@@ -166,13 +173,20 @@ def test_installment_errors_point_to_the_field(capabilities: PaymentCapabilities
             capabilities,
             "Cada parcela precisa ter pelo menos R$ 5,00.",
         ),
-        ("5000.00", with_amex[13], capabilities, "Acima de 12x, só com Visa ou Mastercard."),
+        (
+            "5000.00",
+            with_amex[13],
+            capabilities,
+            "Este cartão permite parcelar em até 12x. Escolha um número menor de parcelas.",
+        ),
     )
     for total, payment, allowed, text in cases:
         with pytest.raises(InstallmentsInvalidError) as caught:
             check_installments(Decimal(total), payment, capabilities=allowed)
         assert caught.value.detail == text
         assert caught.value.errors == (("payment.installments", text),)
+        assert "Visa" not in caught.value.detail
+        assert "Mastercard" not in caught.value.detail
 
 
 @pytest.mark.parametrize(
@@ -196,7 +210,7 @@ def test_the_installment_tolerance_is_exact(value: str, total: str, installments
 )
 @pytest.mark.parametrize(("clean", "field"), [(clean_message, "message"), (clean_nickname, "nickname")])
 def test_refusals_say_what_to_fix(
-    clean: Callable[..., str], field: str, text: str, error: type[DomainError], message: str
+    clean: Callable[..., str | None], field: str, text: str, error: type[DomainError], message: str
 ) -> None:
     with pytest.raises(error) as caught:
         _ = clean(text, max_length=40)

@@ -1,0 +1,251 @@
+:host {
+  --icon-size: 1.25rem;
+  --side: 0.75rem;
+  --top: calc(0.75rem + env(safe-area-inset-top));
+  --right: max(var(--side), env(safe-area-inset-right));
+  position: relative;
+  z-index: var(--z-pills);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: var(--top) var(--right) 0 max(var(--side), env(safe-area-inset-left));
+}
+
+/* Entre uma pílula e outra o toque passa para a página. */
+:host([data-place='home']) {
+  position: fixed;
+  inset: 0 0 auto;
+  gap: 0;
+  pointer-events: none;
+}
+
+/* A navegação é um marco para o leitor de tela. Quem ocupa lugar são as pílulas de dentro. */
+nav {
+  display: contents;
+}
+
+/* Na inicial o som fica à esquerda; nas outras, o "Voltar". */
+.back,
+:host([data-place='home']) .audio {
+  margin-right: auto;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  min-height: 3.25rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: 9999px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--elevation-2);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* Pílula de segmentos: a marca da seção ativa corre por trás deles. */
+.dock {
+  position: fixed;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(100% - 1.5rem, 22rem);
+  padding: 0.125rem;
+  translate: -50%;
+}
+
+.dock a {
+  position: relative;
+  display: grid;
+  flex: 1 0 0;
+  place-items: center;
+  min-height: var(--pm-touch);
+  border-radius: inherit;
+  touch-action: manipulation;
+  transition: color var(--motion-effects);
+}
+
+.dock a[aria-current] {
+  color: var(--md-on-primary);
+}
+
+.thumb {
+  position: absolute;
+  inset: 0.125rem auto 0.125rem 0.125rem;
+  width: calc((100% - 0.25rem) / 3);
+  border-radius: inherit;
+  background: var(--md-primary);
+  opacity: 0;
+  transform: translateX(calc(var(--index) * 100%));
+  transition:
+    opacity var(--motion-effects),
+    transform var(--motion-spatial-fast);
+}
+
+.thumb.shown {
+  opacity: 1;
+}
+
+.back {
+  gap: 0.375rem;
+  padding-inline: 0.75rem 1.125rem;
+  touch-action: manipulation;
+}
+
+/* No celular sobra lugar só para "Voltar"; o nome completo fica para o leitor de tela. */
+.wide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.audio {
+  padding-inline: 0.125rem;
+}
+
+.audio button {
+  display: grid;
+  place-items: center;
+  width: var(--pm-touch);
+  height: var(--pm-touch);
+  border-radius: 9999px;
+  touch-action: manipulation;
+}
+
+.mute[aria-pressed='true'] {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.music[aria-pressed='true'] {
+  color: var(--md-primary);
+}
+
+.audio button:disabled {
+  color: var(--md-outline);
+  cursor: not-allowed;
+}
+
+.bag {
+  gap: 0.375rem;
+  padding-inline: 0.875rem 1.125rem;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  touch-action: manipulation;
+}
+
+.badge {
+  display: inline-block;
+}
+
+@media (hover: hover) {
+  .dock a:not([aria-current]):hover {
+    color: var(--md-primary);
+  }
+
+  .back:hover,
+  .audio button:enabled:hover {
+    background: var(--md-surface-bright);
+  }
+
+  .bag:hover {
+    background: var(--md-on-primary-container);
+  }
+}
+
+/* Sem JavaScript os botões de som não teriam o que fazer. */
+@media (scripting: none) {
+  .audio {
+    display: none;
+  }
+}
+
+/* Celular estreito fora da inicial: três pílulas dividem a linha, e a da Mochila fica no ícone. */
+@media (width < 25rem) {
+  :host(:not([data-place='home'])) {
+    gap: 0.375rem;
+  }
+
+  :host(:not([data-place='home'])) .bag {
+    padding-inline: 0.875rem;
+  }
+
+  :host(:not([data-place='home'])) :is(.bag-text, .dot) {
+    display: none;
+  }
+}
+
+@media (width >= 40rem) {
+  :host {
+    --side: clamp(1rem, 2.5vw, 2rem);
+  }
+
+  /* Uma fileira só. A navegação fica no centro e é ela que cede largura, sem encostar nas outras. */
+  :host([data-place='home']) {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 22rem) 1fr;
+    gap: 0.5rem;
+  }
+
+  :host([data-place='home']) .bag {
+    margin-left: auto;
+  }
+
+  .dock {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    translate: none;
+  }
+
+  .wide {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+/* Zoom de 400%: presas na tela, as pílulas cobririam metade do texto. Rolam com a página. */
+@media (height < 20rem) and (width < 35rem) {
+  :host([data-place='home']) {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .dock {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    order: 1;
+    width: 100%;
+    translate: none;
+  }
+}
+
+/* O contraste alto do sistema apaga fundos: a seção da vez ganha contorno. */
+@media (forced-colors: active) {
+  .dock a[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+
+/* Com margem livre ao lado da coluna de --pm-page, o som acompanha a rolagem sem cobrir nada. */
+@media (width >= 90rem) {
+  :host(:not([data-place='home'])) {
+    padding-right: calc(var(--right) + 6.5rem);
+  }
+
+  :host(:not([data-place='home'])) .audio {
+    position: fixed;
+    top: var(--top);
+    right: var(--right);
+  }
+}

@@ -9,8 +9,11 @@ if TYPE_CHECKING:
 _CPF_LENGTH: Final = 11
 _CPF_RE: Final = re.compile(r"\d{11}", re.ASCII)
 _CARD_RE: Final = re.compile(r"\d{13,19}", re.ASCII)
+# 510000 a 559999 e 222100 a 272099, pela documentação do BIN Lookup da Mastercard (24/12/2026).
 _MASTERCARD_RE: Final = re.compile(r"5[1-5]\d{14}|2(?:22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720)\d{12}", re.ASCII)
-# Estes prefixos com cara de Visa são da Elo.
+# Visa é todo o 4, menos estes oito BINs da Elo, conferidos na lista do Braintree: a tabela pública da Elo saiu do ar.
+# As outras faixas dela (504175, 506699 a 506778, 509000 a 509999 e as que começam com 6) e as de Hipercard, Amex,
+# Diners e Discover ficam de fora das duas expressões.
 _VISA_RE: Final = re.compile(r"(?!40117[89]|431274|438935|451416|457393|45763[12])4\d{12}(?:\d{3}){0,2}", re.ASCII)
 _LUHN_MAX_DIGIT: Final = 9
 
@@ -39,6 +42,7 @@ def is_valid_card_number(value: str) -> bool:
 
 
 def is_visa_or_mastercard(number: str) -> bool:
+    """As duas bandeiras com o parcelamento longo. O frontend repete esta regra em `cardBrand` (br-documents.ts)."""
     return bool(_VISA_RE.fullmatch(number) or _MASTERCARD_RE.fullmatch(number))
 
 

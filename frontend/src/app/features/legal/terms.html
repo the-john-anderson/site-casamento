@@ -1,0 +1,170 @@
+<app-legal-page
+  heading="Termos de Uso"
+  siblingLabel="Política de Privacidade"
+  siblingPath="/privacidade"
+  [toc]="toc"
+>
+  <p legalLead class="lead">
+    As regras da lista de presentes de John &amp; Laila: o que são os presentes, como funcionam o
+    pagamento e os recados e quando há estorno.
+  </p>
+
+  <section id="natureza">
+    <h2>1. Presentes simbólicos, sem entrega</h2>
+    <p>
+      Este site é a lista de presentes do casamento de John &amp; Laila, marcado para
+      {{ weddingDate }}.
+    </p>
+    <div class="highlight" data-testid="symbolic-notice">
+      <p>
+        <strong
+          >Todos os itens da lojinha são presentes simbólicos em dinheiro. Não há venda nem entrega
+          física de mercadorias.</strong
+        >
+      </p>
+      <p>
+        O sofá, a TV, a panela de pressão, o colchão e todos os outros itens são só uma forma de
+        escolher o valor. O dinheiro é dado a John &amp; Laila, que decidem como usá-lo.
+      </p>
+    </div>
+    <ul>
+      <li>
+        Os preços são uma referência. A porcentagem mostrada na Mochila compara o seu valor com o
+        preço do item e não dá direito ao item.
+      </li>
+      <li>
+        O recibo enviado por e-mail confirma o pagamento. Não é nota fiscal nem tem valor fiscal.
+      </li>
+      <li>Os textos da lojinha e do mural são de humor e não mudam estas regras.</li>
+    </ul>
+  </section>
+
+  <section id="pagamento">
+    <h2>2. Quem recebe e como pagar</h2>
+    <app-controller-card nameLabel="Responsável pelo site" />
+    <ul>
+      <li>
+        <strong>O valor é livre.</strong> Você escolhe quanto dar em cada item. O total precisa ser
+        de pelo menos R$&nbsp;5,00, o mínimo técnico do meio de pagamento, e o site avisa se passar
+        do teto por pedido.
+      </li>
+      <li>
+        <strong>Pix ou cartão de crédito,</strong> processados pelo Asaas. No cartão, o número de
+        parcelas depende da bandeira e do valor, e cada parcela precisa ser de pelo menos
+        R$&nbsp;5,00. Não há juros para você: as tarifas saem do valor que o casal recebe.
+      </li>
+      <li>
+        <strong>Confirmação.</strong> O presente é confirmado quando o Asaas informa que o pagamento
+        foi aprovado. Pedido que não for pago até o vencimento perde a validade, sem cobrança.
+      </li>
+      <li>
+        <strong>Quem pode pagar.</strong> Maiores de 18 anos, com os próprios dados e com cartão
+        próprio ou autorizado pelo titular.
+      </li>
+    </ul>
+  </section>
+
+  <section id="recados">
+    <h2>3. Recados no mural</h2>
+    <p>
+      Deixar um recado é opcional. Sem recado, o presente vale do mesmo jeito e nada é publicado.
+      Quem quiser escolhe um dos três níveis, cujo valor também é uma contribuição simbólica, somada
+      ao presente:
+    </p>
+    <ul>
+      <li><strong>Recado Comum, R$&nbsp;1,00:</strong> aparece no mural.</li>
+      <li>
+        <strong>Recado Imortal Dourado, R$&nbsp;50,00:</strong> aparece com destaque no Hall da
+        Fama, no topo do mural.
+      </li>
+      <li>
+        <strong>Modo Lendário, R$&nbsp;100,00:</strong> aparece acima dos outros no Hall da Fama.
+      </li>
+    </ul>
+
+    <h3>O que fica público</h3>
+    <p>
+      Qualquer pessoa com o endereço do site vê o recado, o apelido, o nome dos presentes e a data,
+      nunca os valores. Sem apelido, aparece Anônimo. O nome completo de quem paga não é publicado.
+    </p>
+
+    <h3>Moderação</h3>
+    <p>
+      Quem escreve responde pelo que escreve. O casal pode ocultar ou apagar, em qualquer nível e a
+      qualquer momento, recados com conteúdo ilícito ou ofensivo, com dados pessoais de outras
+      pessoas ou que violem direitos de terceiros. Links e código HTML são recusados no envio.
+    </p>
+    <p>
+      “Imortal” e frases como “o admin não apaga” são brincadeira: valem as regras desta seção. Se o
+      seu recado for ocultado e você discordar, escreva para o canal de atendimento. Revemos a
+      decisão e, se for o caso, devolvemos o valor do recado.
+    </p>
+
+    <h3>Até quando</h3>
+    <p>
+      Os recados ficam no mural até {{ retentionDeadline }} e depois são apagados. Você pode pedir a
+      retirada do seu antes disso. Retirar o recado não cancela o presente.
+    </p>
+  </section>
+
+  <section id="estorno">
+    <h2>4. Estorno</h2>
+    <p>Devolvemos o valor cobrado por engano, sem custo para você, quando houver:</p>
+    <ul>
+      <li>pagamento em duplicidade;</li>
+      <li>valor digitado errado;</li>
+      <li>falha do site ou do pagamento;</li>
+      <li>cobrança que você não reconhece.</li>
+    </ul>
+
+    <h3>Como pedir</h3>
+    <p>
+      Escreva para <app-contact-link /> com o código do pedido, que está no recibo, a data e o
+      valor. Respondemos em até 15 dias.
+    </p>
+    <ul>
+      <li>
+        A devolução é feita pelo Asaas, na mesma forma de pagamento. No Pix, isso é possível até 90
+        dias depois do pagamento. Passado esse prazo, combinamos outra forma.
+      </li>
+      <li>No cartão, o crédito aparece na fatura no prazo da operadora.</li>
+      <li>
+        Se o pedido inteiro for estornado ou contestado no cartão, o recado sai do mural
+        automaticamente.
+      </li>
+    </ul>
+    <p>
+      Outros pedidos de devolução, inclusive por desistência, são avaliados caso a caso, de boa-fé.
+      Nada nestes Termos limita direitos garantidos por lei.
+    </p>
+  </section>
+
+  <section id="privacidade">
+    <h2>5. Privacidade e duração do site</h2>
+    <p>
+      A <a routerLink="/privacidade">Política de Privacidade</a> explica como os seus dados são
+      usados e faz parte destes Termos.
+    </p>
+    <p>
+      O site é temporário. Os recados e os dados pessoais são apagados depois de
+      {{ retentionDeadline }}, e ele pode sair do ar a partir daí. Antes disso, pode haver
+      interrupções para manutenção.
+    </p>
+  </section>
+
+  <section id="contato">
+    <h2>6. Contato e lei aplicável</h2>
+    <p>
+      Para dúvidas, reclamações ou para avisar sobre um recado ofensivo, escreva para
+      <app-contact-link />.
+    </p>
+    <p>
+      Vale para cada pedido a versão dos Termos aceita no envio. Estes Termos seguem a lei
+      brasileira.
+    </p>
+    <p>
+      O visual é uma homenagem aos jogos de antigamente. O site não tem vínculo com as empresas
+      donas das marcas que inspiraram a brincadeira, nem apoio delas.
+    </p>
+  </section>
+</app-legal-page>

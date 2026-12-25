@@ -1,7 +1,8 @@
 # Poké Mart de Casamento
 
-Lista de presentes simbólicos e mural de recados do casamento de **John & Laila, 29 de Maio de 2027**. Uma abertura em
-três atos em pixel art, uma lojinha sem nenhuma seriedade e pagamento por Pix ou cartão.
+Lista de presentes simbólicos e mural de recados do casamento de **John & Laila, 29 de Maio de 2027**. A história dos
+dois em três fases de pixel art, um mural sem filtro (quase), uma lojinha sem nenhuma seriedade e um pagamento por Pix ou
+cartão com toda a seriedade do mundo.
 
 ## Rodar
 
@@ -42,13 +43,14 @@ O `npm ci` instala os hooks do Git. Eles checam só os arquivos do commit e cham
 | --- | --- |
 | `backend/` | API em Python 3.15 e FastAPI, com SQLite. O catálogo é `backend/data/catalog.json` |
 | `frontend/` | Site em Angular 22, estático, servido pelo nginx (`frontend/nginx/`) |
-| `scripts/` | Pós-processamento de vídeos e sprites, artes provisórias e backup do banco |
+| `scripts/` | Prévia do WhatsApp, backup do banco e expurgo de dados pessoais |
 | `docker-compose.yml` | Ambiente local, com mocks |
 | `docker-compose.prod.yml` | Camada de produção: Cloudflare Tunnel, Asaas e Resend |
 
 ## Documentação
 
 - [docs/DEPLOY.md](docs/DEPLOY.md): pôr no ar, do servidor ao primeiro Pix, e cuidar depois.
-- [docs/ASSETS.md](docs/ASSETS.md): lista das artes finais e como colocá-las no lugar.
+- [docs/ASSETS.md](docs/ASSETS.md): onde cada desenho, música e som é feito, e como mudar.
+- [docs/LGPD_COMPLIANCE.md](docs/LGPD_COMPLIANCE.md): dados pessoais, prazos, pedidos de titulares e o que conferir antes de abrir.
 - [docs/API_CONTRACT.md](docs/API_CONTRACT.md): contrato entre o site e a API.
 - [AGENTS.md](AGENTS.md): regras para quem altera o código, pessoa ou IA.

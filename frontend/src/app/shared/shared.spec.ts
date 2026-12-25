@@ -9,28 +9,15 @@ import {
   Chip,
   Dialog,
   Motion,
-  Progress,
   Snackbar,
   SnackbarRegion,
   SpringIn,
   Sprite,
-  StaggerList,
   TextField,
 } from '.';
 
 @Component({
-  imports: [
-    Button,
-    Chip,
-    Dialog,
-    FormField,
-    Progress,
-    SnackbarRegion,
-    SpringIn,
-    Sprite,
-    StaggerList,
-    TextField,
-  ],
+  imports: [Button, Chip, Dialog, FormField, SnackbarRegion, SpringIn, Sprite, TextField],
   template: `
     <button
       pmButton
@@ -44,14 +31,18 @@ import {
     <button pmChip type="button" id="chip" [selected]="loading()">Cota</button>
     <pm-text-field label="Recado" hint="Vale zoeira" multiline [formField]="form.message" />
     <pm-text-field label="Valor" prefix="R$" [(value)]="amount" [error]="serverError()" />
-    <pm-dialog heading="Sofá" [(open)]="open" (closed)="closes.set(closes() + 1)"
-      >Conteúdo</pm-dialog
+    <pm-dialog
+      heading="Sofá"
+      describedBy="fala"
+      [(open)]="open"
+      (closed)="closes.set(closes() + 1)"
     >
-    <pm-progress label="Carregando" [value]="150" />
-    <pm-sprite file="sofa-soneca.webp" alt="Sofá" [size]="64" />
-    <ul [pmStaggerList]="loading()">
+      <p id="fala">Conteúdo</p>
+    </pm-dialog>
+    <pm-sprite name="sem-desenho" alt="Sofá" [size]="64" />
+    <ul>
       <li pmSpringIn="pop">a</li>
-      <li>b</li>
+      <li pmSpringIn>b</li>
     </ul>
     <pm-snackbar-region />
   `,
@@ -104,7 +95,7 @@ describe('componentes compartilhados', () => {
   });
 
   it('botão: ignora cliques em loading sem perder o foco nem o nome', async () => {
-    const click = vi.spyOn(TestBed.inject(SilentAudio), 'playClick');
+    const click = vi.spyOn(TestBed.inject(SilentAudio), 'play');
     const button = findAs('#save', HTMLButtonElement);
     button.click();
     expect(fixture.componentInstance.clicks()).toBe(1);
@@ -158,6 +149,7 @@ describe('componentes compartilhados', () => {
     await fixture.whenStable();
     expect(dialog.open).toBe(true);
     expect(find(`#${dialog.getAttribute('aria-labelledby') ?? ''}`).textContent).toBe('Sofá');
+    expect(dialog.getAttribute('aria-describedby')).toBe('fala');
 
     find('dialog button').click();
     await fixture.whenStable();
@@ -171,6 +163,45 @@ describe('componentes compartilhados', () => {
     expect(open()).toBe(true);
     dialog.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(open()).toBe(false);
+  });
+
+  it('diálogo: texto que rola sem nada focável dentro entra no Tab', async () => {
+    let measure: () => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(notify: () => void) {
+          measure = notify;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const content = find('dialog .content');
+    const height = vi.spyOn(content, 'scrollHeight', 'get').mockReturnValue(0);
+    const { open } = fixture.componentInstance;
+    open.set(true);
+    await fixture.whenStable();
+    measure();
+    await fixture.whenStable();
+    expect(content.hasAttribute('tabindex')).toBe(false);
+
+    height.mockReturnValue(900);
+    measure();
+    await fixture.whenStable();
+    expect(content.getAttribute('tabindex')).toBe('0');
+    expect(content.getAttribute('role')).toBe('group');
+    expect(content.getAttribute('aria-labelledby')).toBe(
+      find('dialog').getAttribute('aria-labelledby'),
+    );
+
+    content.append(document.createElement('button'));
+    measure();
+    await fixture.whenStable();
+    expect(content.hasAttribute('tabindex')).toBe(false);
+    open.set(false);
+    await fixture.whenStable();
+    vi.unstubAllGlobals();
   });
 
   it('snackbar: anuncia na região certa, roda a ação e some sozinho', async () => {
@@ -194,13 +225,42 @@ describe('componentes compartilhados', () => {
     await fixture.whenStable();
   });
 
-  it('progresso limitado a 100 e sprite com fallback', async () => {
-    expect(find('pm-progress').getAttribute('aria-valuenow')).toBe('100');
-    const image = findAs('pm-sprite img', HTMLImageElement);
-    expect(image.getAttribute('src')).toBe('/assets/sprites/sofa-soneca.webp');
-    image.dispatchEvent(new Event('error'));
+  it('snackbar: espera enquanto o convidado está nele e devolve o foco ao sair', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // O jsdom esconde o popover, que não sabe abrir, e o que está escondido não recebe foco.
+    find('.region').removeAttribute('popover');
+    const snackbar = TestBed.inject(Snackbar);
+    const before = find('#save');
+    before.focus();
+    snackbar.show('Sofá saiu da Mochila.', { action: { label: 'Desfazer', run: vi.fn() } });
+    TestBed.tick();
+    vi.advanceTimersByTime(19_999);
+    expect(snackbar.message()).not.toBeNull();
+
+    find('.bar [pmButton]').focus();
+    vi.advanceTimersByTime(60_000);
+    expect(snackbar.message()).not.toBeNull();
+    find('.bar [pmIconButton]').click();
+    TestBed.tick();
+    expect(snackbar.message()).toBeNull();
+    expect(document.activeElement).toBe(before);
+
+    snackbar.show('Foi para a Mochila!');
+    TestBed.tick();
+    find('.bar').dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(60_000);
+    expect(snackbar.message()).not.toBeNull();
+    find('.bar').dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(5000);
+    expect(snackbar.message()).toBeNull();
+    vi.useRealTimers();
     await fixture.whenStable();
-    expect(find('pm-sprite [role="img"]').getAttribute('aria-label')).toBe('Sofá');
+  });
+
+  it('sprite com fallback', () => {
+    const sprite = find('pm-sprite[role="img"]');
+    expect(sprite.getAttribute('aria-label')).toBe('Sofá');
+    expect(sprite.querySelector('pm-icon')).not.toBeNull();
   });
 });
 

@@ -5,7 +5,6 @@ import {
   type ElementRef,
   inject,
   input,
-  signal,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -15,65 +14,58 @@ import { type OrderView } from '../../core/api/models';
 import { AudioService } from '../../core/audio/audio-service';
 import { BrlPipe } from '../../core/money/brl.pipe';
 import { CatalogStore } from '../../core/state/catalog.store';
-import { Button, Motion, PixelBurst, PixelFrame, Progress, springSlow, Sprite } from '../../shared';
+import { Button, Motion, PixelBurst, PixelFrame, springSlow, Sprite } from '../../shared';
+import { Couple } from '../../shared/ui/couple';
 
-/** Pagamento confirmado: fanfarra, letras saltando e XP cheio. Calmo com movimento reduzido. */
+/** Pagamento confirmado: a festa volta, mas a confirmação e o valor ficam em texto claro. */
 @Component({
   selector: 'app-level-up',
-  imports: [BrlPipe, Button, PixelBurst, PixelFrame, Progress, RouterLink, Sprite],
+  imports: [BrlPipe, Button, Couple, PixelBurst, PixelFrame, RouterLink, Sprite],
   template: `
     <div class="stage">
       <pm-pixel-burst />
       <h1 id="order-title" #title tabindex="-1">
-        <span class="sr-only">Level Up! Pagamento confirmado.</span>
+        <span class="sr-only">Pagamento confirmado! Level Up!</span>
         <span aria-hidden="true" class="letters">
           @for (letter of letters; track $index) {
             <span [class.gap]="letter === ' '">{{ letter }}</span>
           }
         </span>
       </h1>
+      <pm-couple pose="cheer" class="couple" />
       <ul #gifts class="gifts" aria-hidden="true">
         @for (sprite of sprites(); track sprite) {
-          <li><pm-sprite [file]="sprite" [size]="96" /></li>
+          <li><pm-sprite [name]="sprite" [size]="72" /></li>
         }
       </ul>
     </div>
 
     <pm-pixel-frame tone="paper">
-      <p class="lead">Pagamento confirmado! John &amp; Laila ganharam:</p>
+      <p class="lead">Pagamento confirmado</p>
+      <p class="paid">
+        Valor: <strong>{{ order().total | brl }}</strong>, {{ how() }}. O recibo é enviado para o
+        seu <span class="whitespace-nowrap">e-mail</span>.
+      </p>
+      <p class="subtitle">John &amp; Laila ganharam:</p>
       <ul class="loot">
         @for (line of order().lines; track line.item_id) {
-          <li>
-            {{ line.name }}
-            @if (line.overkill) {
-              <strong>(Modo Patrão)</strong>
-            }
-          </li>
+          <li>{{ line.name }}</li>
         }
       </ul>
-      <p>
-        Total de <strong>{{ order().total | brl }}</strong>. A Nota Fiscal da Poké Mart vai para o
-        seu e-mail.
-      </p>
-      @if (order().immortal_tier === 'none') {
-        <p>Se você deixou um recado, ele já está no mural.</p>
-      } @else {
-        <p>Seu recado imortal já brilha no Hall da Fama.</p>
+      @if (tierNote(); as note) {
+        <p class="tier-note">{{ note }}</p>
       }
     </pm-pixel-frame>
 
-    <div class="xp">
-      <p aria-hidden="true">
-        <span>Amizade com os noivos</span><span>Nv. {{ xp() === 100 ? 100 : 99 }}</span>
-      </p>
-      <pm-progress label="Experiência de amizade" [value]="xp()" />
-    </div>
-
     <div class="next">
-      <a pmButton size="lg" routerLink="/" fragment="mural">Ver o mural</a>
-      <a pmButton size="lg" variant="outlined" routerLink="/" fragment="lojinha">
-        Voltar à lojinha
-      </a>
+      @if (tierNote()) {
+        <a pmButton size="lg" routerLink="/" fragment="mural">Ver o mural</a>
+        <a pmButton size="lg" variant="outlined" routerLink="/" fragment="lojinha">
+          Voltar à lojinha
+        </a>
+      } @else {
+        <a pmButton size="lg" routerLink="/" fragment="lojinha">Voltar à lojinha</a>
+      }
     </div>
   `,
   styleUrl: './level-up.css',
@@ -84,7 +76,6 @@ export class LevelUp {
   readonly fresh = input.required<boolean>();
 
   protected readonly letters = Array.from('Level Up!');
-  protected readonly xp = signal(12);
   private readonly catalog = inject(CatalogStore);
   protected readonly sprites = computed(() =>
     this.order()
@@ -92,6 +83,26 @@ export class LevelUp {
       .filter((sprite) => sprite !== undefined)
       .slice(0, 5),
   );
+  protected readonly how = computed(() => {
+    const { method, installments } = this.order();
+    if (method === 'pix') {
+      return 'pago com Pix';
+    }
+    return `pago no cartão de crédito${installments > 1 ? ` em ${installments}x sem juros` : ''}`;
+  });
+  /** Sem recado, a tela não fala do mural. */
+  protected readonly tierNote = computed(() => {
+    switch (this.order().immortal_tier) {
+      case 'none':
+        return null;
+      case 'common':
+        return 'Seu recado já está no mural dos noivos.';
+      case 'gold':
+        return 'Seu recado já está no Hall da Fama do mural, com destaque dourado.';
+      case 'legendary':
+        return 'Seu recado já está no Hall da Fama do mural, no Modo Lendário.';
+    }
+  });
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   private readonly gifts = viewChild.required<ElementRef<HTMLElement>>('gifts');
   private readonly burst = viewChild.required(PixelBurst);
@@ -102,7 +113,6 @@ export class LevelUp {
     // Quem chegou por um link do site perdeu o foco junto com ele.
     const arrivedByLink = inject(Router).navigated;
     afterNextRender(() => {
-      this.xp.set(100);
       const title = this.title().nativeElement;
       if (this.fresh() || arrivedByLink) {
         title.focus({ preventScroll: true });
@@ -111,7 +121,7 @@ export class LevelUp {
         return;
       }
       title.ownerDocument.defaultView?.scrollTo({ top: 0 });
-      audio.playLevelUp();
+      audio.play('level-up');
       this.burst().fire(44, 260);
       motion.play(title.querySelectorAll('.letters span'), {
         y: [-90, 0],

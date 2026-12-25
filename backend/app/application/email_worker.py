@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Final
 from app.domain.errors import EmailDeliveryError, StorageError
 
 if TYPE_CHECKING:
-    from app.domain.models import OutboxEmail
+    from app.application.keyed_lock import KeyedLock
+    from app.domain.models import OrderId, OutboxEmail
     from app.domain.ports import EmailComposer, EmailOutbox, EmailService, OrderRepository
 
 logger = logging.getLogger(__name__)
@@ -25,12 +26,19 @@ _MAX_DOUBLINGS: Final = 7
 
 class EmailOutboxWorker:
     def __init__(
-        self, *, outbox: EmailOutbox, orders: OrderRepository, composer: EmailComposer, service: EmailService
+        self,
+        *,
+        outbox: EmailOutbox,
+        orders: OrderRepository,
+        composer: EmailComposer,
+        service: EmailService,
+        order_locks: KeyedLock[OrderId],
     ) -> None:
         self._outbox: EmailOutbox = outbox
         self._orders: OrderRepository = orders
         self._composer: EmailComposer = composer
         self._service: EmailService = service
+        self._order_locks: KeyedLock[OrderId] = order_locks
         self._wake: asyncio.Event = asyncio.Event()
 
     def wake(self) -> None:
@@ -50,7 +58,10 @@ class EmailOutboxWorker:
     async def process_due(self) -> int:
         emails = await self._outbox.due_emails(now=datetime.now(UTC), limit=_BATCH_SIZE)
         for email in emails:
-            await self._deliver(email)
+            # A lista foi lida antes da trava: a anonimização do pedido pode ter apagado este e-mail.
+            async with self._order_locks.hold(email.order_id):
+                if await self._outbox.is_pending(email.id):
+                    await self._deliver(email)
         return len(emails)
 
     async def _sleep(self) -> None:

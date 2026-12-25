@@ -11,7 +11,10 @@ if TYPE_CHECKING:
 type Address = IPv4Address | IPv6Address
 
 UNKNOWN_IP: Final = "0.0.0.0"  # noqa: S104 - marcador de "desconhecido", não é um bind
-_SUBSCRIBER_PREFIX: Final = 64
+# Um assinante IPv6 controla um /64 inteiro, uma casa costuma receber um /56 e um servidor alugado, um /48. Cada rede
+# maior tem uma folga maior, porque também pode juntar vários clientes da mesma operadora.
+_IPV6_NETWORKS: Final = ((64, 1), (56, 2), (48, 10))
+_WIDEST_PREFIX: Final = 48
 
 
 def resolve_client_ip(
@@ -35,12 +38,22 @@ def resolve_client_ip(
     return str(address)
 
 
-def rate_limit_key(ip: str) -> str:
-    """Um assinante IPv6 controla um /64 inteiro, então o limite vale para a rede."""
+def client_networks(ip: str) -> tuple[tuple[str, int], ...]:
+    """As redes em que este cliente conta e quantas vezes o limite de um assinante cabe em cada uma."""
     address = _parse(ip)
     if isinstance(address, IPv6Address):
-        return str(IPv6Network((int(address), _SUBSCRIBER_PREFIX), strict=False))
-    return ip
+        return tuple((_network(address, prefix), share) for prefix, share in _IPV6_NETWORKS)
+    return ((ip, 1),)
+
+
+def widest_network(ip: str) -> str:
+    """Devolve a maior rede que uma pessoa só costuma controlar."""
+    address = _parse(ip)
+    return _network(address, _WIDEST_PREFIX) if isinstance(address, IPv6Address) else ip
+
+
+def _network(address: IPv6Address, prefix: int) -> str:
+    return str(IPv6Network((int(address), prefix), strict=False))
 
 
 def _parse(value: str | None) -> Address | None:

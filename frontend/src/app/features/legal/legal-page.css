@@ -1,0 +1,101 @@
+:host {
+  display: block;
+  padding-top: calc(var(--pm-pills-top) + 1rem);
+  padding-bottom: calc(var(--pm-pills-bottom) + 4rem);
+}
+
+header {
+  max-width: 50rem;
+  margin-top: 1rem;
+}
+
+h1 {
+  font-size: var(--text-headline);
+}
+
+.version {
+  margin-top: 1rem;
+  color: var(--md-on-surface-variant);
+}
+
+.sibling a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pm-touch);
+  color: var(--md-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.unfilled {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--md-error);
+  border-radius: var(--shape-lg);
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.unfilled code {
+  overflow-wrap: anywhere;
+}
+
+.layout {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 2rem;
+}
+
+.toc {
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-lg);
+  background: var(--md-surface-container-low);
+  box-shadow: var(--elevation-1);
+}
+
+.toc-title {
+  font-weight: 700;
+}
+
+.toc ol {
+  margin-top: 0.25rem;
+}
+
+/* Uma linha dá os 44px de toque; a segunda linha se alinha ao texto, não ao número. */
+.toc a {
+  display: block;
+  padding-block: 0.625rem;
+  padding-inline-start: 1.25rem;
+  color: var(--md-primary);
+  line-height: 1.5;
+  text-indent: -1.25rem;
+  text-underline-offset: 0.2em;
+}
+
+.toc a:hover {
+  text-decoration: underline;
+}
+
+.content {
+  display: grid;
+  gap: 2.5rem;
+  min-width: 0;
+  max-width: 50rem;
+}
+
+@media (width >= 64rem) {
+  .layout {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  .toc {
+    position: sticky;
+    top: calc(var(--pm-pills-top) + 1rem);
+    align-self: start;
+  }
+}

@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Json, TypeAdapter
 
 from app.domain.models import (
+    ANONYMOUS_NICKNAME,
     AdminMuralEntry,
     ChargeState,
     ImmortalTier,
@@ -38,15 +39,15 @@ class OrderRow(_Row):
     id: UUID
     status: OrderStatus
     charge_state: ChargeState
-    nickname: str
+    nickname: str | None
     message: str | None
     immortal_tier: ImmortalTier
     gifts_cents: int
     immortal_cents: int
     method: PaymentMethod
     installments: int
-    payer_name: str
-    payer_email: str
+    payer_name: str | None
+    payer_email: str | None
     gateway_payment_id: str | None
     gateway_installment_id: str | None
     pix_qr_code: str | None
@@ -54,6 +55,9 @@ class OrderRow(_Row):
     pix_expires_at: datetime | None
     created_at: datetime
     paid_at: datetime | None
+    privacy_version: str | None
+    privacy_accepted_at: datetime | None
+    anonymized_at: datetime | None
 
     def to_order(self, lines: tuple[OrderLine, ...]) -> Order:
         pix = None
@@ -80,6 +84,9 @@ class OrderRow(_Row):
             pix=pix,
             created_at=self.created_at,
             paid_at=self.paid_at,
+            privacy_version=self.privacy_version,
+            privacy_accepted_at=self.privacy_accepted_at,
+            anonymized_at=self.anonymized_at,
         )
 
 
@@ -102,7 +109,7 @@ class LineRow(_Row):
 class MuralRow(_Row):
     id: UUID
     order_id: UUID
-    nickname: str
+    nickname: str | None
     message: str
     item_names: Annotated[tuple[str, ...], Json]
     tier: ImmortalTier
@@ -113,7 +120,7 @@ class MuralRow(_Row):
         return AdminMuralEntry(
             id=MuralEntryId(self.id),
             order_id=OrderId(self.order_id),
-            nickname=self.nickname,
+            nickname=self.nickname or ANONYMOUS_NICKNAME,
             message=self.message,
             item_names=self.item_names,
             tier=self.tier,

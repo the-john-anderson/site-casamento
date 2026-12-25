@@ -4,14 +4,16 @@ import { type CatalogItem } from '../../core/api/models';
 import { BrlPipe } from '../../core/money/brl.pipe';
 import { MochilaStore } from '../../core/state/mochila.store';
 import { Button, Card, Icon, Sprite } from '../../shared';
+import { OWN_SOUNDS } from '../../core/audio/own-sounds';
 
 @Component({
   selector: 'app-item-card',
   imports: [BrlPipe, Button, Card, Icon, Sprite],
+  viewProviders: [OWN_SOUNDS],
   template: `
     <pm-card interactive class="card">
       <div class="shelf">
-        <pm-sprite [file]="item().sprite" [size]="128" />
+        <pm-sprite [name]="item().sprite" [size]="128" />
       </div>
       <div class="info">
         <h4>{{ item().name }}</h4>

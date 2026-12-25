@@ -1,0 +1,228 @@
+:host {
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: 50%;
+  z-index: 4;
+  display: block;
+  width: min(calc(100% - 1.25rem), 36rem);
+  transform: translateX(-50%);
+}
+
+:host([hidden]),
+.bar[hidden] {
+  display: none;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: rgb(18 14 44 / 94%);
+  box-shadow: var(--elevation-2);
+}
+
+.btn {
+  --icon-size: 0.9375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: var(--pm-touch);
+  padding: 0.25rem 0.9rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-effects-fast),
+    filter var(--motion-effects-fast),
+    transform var(--motion-effects-fast);
+}
+
+.btn.prev {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+
+.btn.next {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  box-shadow: inset 0 -3px 0 0 rgb(14 10 34 / 20%);
+}
+
+.btn:enabled:active {
+  transform: scale(0.97);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .btn.prev:enabled:hover {
+    background: var(--md-surface-bright);
+  }
+
+  .btn.next:enabled:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.pips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.pip {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--shape-xs);
+  background: var(--md-surface-container-highest);
+  transition:
+    width var(--motion-effects),
+    background-color var(--motion-effects);
+}
+
+.pip.is-done {
+  background: color-mix(in oklab, var(--md-primary) 55%, var(--md-surface-container-highest));
+}
+
+.pip.is-now {
+  width: 1.125rem;
+  background: var(--md-primary);
+}
+
+.guide {
+  color: var(--md-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.guide kbd {
+  display: inline-block;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--shape-xs);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.guide-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .guide-desktop {
+    display: none;
+  }
+
+  .guide-touch {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn.is-nudge pm-icon {
+    animation: pm-arrow-nudge 1.1s ease-in-out infinite;
+  }
+}
+
+@keyframes pm-arrow-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+/* Celular estreito: esconde a legenda sob os pontinhos para os botões respirarem. */
+@media (width < 25rem) {
+  .btn {
+    padding-inline: 0.7rem;
+    font-size: 1rem;
+  }
+
+  .guide {
+    display: none;
+  }
+}
+
+/* Celular em pé curto (ex.: 320×568): barra compacta para manter os noivos inteiros. */
+@media (height < 40rem) and (orientation: portrait) {
+  .bar {
+    padding: 0.1875rem;
+  }
+
+  .btn {
+    min-height: 2rem;
+    padding: 0.15rem 0.65rem;
+    font-size: 0.95rem;
+  }
+
+  .guide {
+    display: none;
+  }
+}
+
+/* Celular deitado: barra larga e fina em uma única linha. */
+@media (height < 34rem) and (orientation: landscape) {
+  :host {
+    width: min(calc(100% - 1.25rem), 44rem);
+  }
+
+  .bar {
+    padding: 0.1875rem;
+  }
+
+  .btn {
+    min-height: 2rem;
+    padding: 0.15rem 0.75rem;
+    font-size: 0.975rem;
+  }
+
+  .status {
+    flex-direction: row;
+    gap: 0.625rem;
+  }
+}
+
+/* Em movimento reduzido, sem JS ou 400% de zoom, a história corre como texto sequencial. */
+@media (prefers-reduced-motion: reduce), (scripting: none), ((height < 20rem) and (width < 35rem)) {
+  :host {
+    display: none;
+  }
+}

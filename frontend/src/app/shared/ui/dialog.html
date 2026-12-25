@@ -2,6 +2,7 @@
   #dialog
   [class.sheet]="variant() === 'sheet'"
   [attr.aria-labelledby]="headingId"
+  [attr.aria-describedby]="describedBy() || null"
   (cancel)="onCancel($event)"
   (close)="onClose($event)"
   (mousedown)="onBackdrop($event)"
@@ -13,7 +14,15 @@
         <button pmIconButton type="button" icon="close" (click)="open.set(false)">Fechar</button>
       }
     </header>
-    <div class="content"><ng-content /></div>
+    <div
+      #content
+      class="content"
+      [attr.tabindex]="unreachable() ? 0 : null"
+      [attr.role]="unreachable() ? 'group' : null"
+      [attr.aria-labelledby]="unreachable() ? headingId : null"
+    >
+      <ng-content />
+    </div>
     <footer><ng-content select="[pmDialogActions]" /></footer>
   </div>
 </dialog>

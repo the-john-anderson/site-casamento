@@ -1,7 +1,6 @@
 """O backend montado como em produção, a partir da configuração."""
 
 import asyncio
-import logging
 import re
 import runpy
 import signal
@@ -22,6 +21,7 @@ from app.infra.config import Settings
 from app.infra.email.services import MockEmailService
 from tests.conftest import post_order
 from tests.factories import pix_payload
+from tests.log_state import restored_logging
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
@@ -36,11 +36,8 @@ SECRET = "x" * 40
 @pytest.fixture(autouse=True)
 def keep_logging() -> Generator[None]:
     """Importar o app.main configura o logging do processo inteiro."""
-    root = logging.getLogger()
-    handlers, level = root.handlers, root.level
-    yield
-    root.handlers = handlers
-    root.setLevel(level)
+    with restored_logging():
+        yield
 
 
 def _settings(tmp_path: Path, **changes: object) -> Settings:
@@ -81,7 +78,7 @@ async def test_a_pix_order_is_paid_by_the_real_webhook_format(tmp_path: Path, mo
         body = {
             "id": "evt_1",
             "event": "PAYMENT_RECEIVED",
-            "payment": {"id": "pay_1", "value": 320.0, "externalReference": order_id},
+            "payment": {"id": "pay_1", "value": 321.0, "externalReference": order_id},
         }
         headers = {"asaas-access-token": WEBHOOK_TOKEN}
         answer = await client.post("/api/webhooks/asaas", json=body, headers=headers)
@@ -90,7 +87,7 @@ async def test_a_pix_order_is_paid_by_the_real_webhook_format(tmp_path: Path, mo
         assert events.text == 'event: status\ndata: {"status":"paid"}\n\n'
         async with asyncio.timeout(5):
             assert {await outbox.get(), await outbox.get()} == set(EmailKind)
-        assert (await client.get("/api/admin/summary")).json()["paid_total"] == "320.00"
+        assert (await client.get("/api/admin/summary")).json()["paid_total"] == "321.00"
         unreadable = await client.post("/api/webhooks/asaas", content=b"{}", headers=headers)
         assert unreadable.status_code == 422
 
@@ -113,6 +110,8 @@ async def test_orders_have_a_strict_limit_per_ip(tmp_path: Path) -> None:
         assert refused.headers["x-content-type-options"] == "nosniff"
         for _ in range(8):
             assert (await client.get("/api/health", headers=guest)).status_code == 200
+            # O /api/ready consulta o banco: aberto e sem limite, ocuparia a leitura de todo mundo.
+            assert (await client.get("/api/ready", headers=guest)).status_code == 429
             assert (await client.post("/api/webhooks/asaas", headers=guest)).status_code == 401
 
 
@@ -136,8 +135,10 @@ def _production(tmp_path: Path) -> Settings:
         admin_auth_mode="cloudflare",
         cf_access_team_domain="https://noivos.cloudflareaccess.com",
         cf_access_aud=SECRET,
+        admin_emails="john@example.com",
         idempotency_secret=SecretStr(SECRET),
         cookie_secure=True,
+        trusted_proxies="10.0.0.0/8",
     )
 
 

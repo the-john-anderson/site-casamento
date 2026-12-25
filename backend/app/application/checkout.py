@@ -9,11 +9,10 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 from uuid import UUID, uuid7
 
-from pydantic import SecretStr
-
 from app.application.keyed_lock import KeyedLock
 from app.application.order_tokens import hash_token, new_token
 from app.domain.errors import (
+    DomainError,
     FieldError,
     IdempotencyConflictError,
     ImmortalNeedsMessageError,
@@ -23,10 +22,14 @@ from app.domain.errors import (
     PaymentAmbiguousError,
     PaymentDeclinedError,
     PaymentUnavailableError,
+    PrivacyOutdatedError,
     RateLimitedError,
     StorageError,
+    TotalChangedError,
 )
 from app.domain.models import (
+    PRIVACY_VERSION,
+    CardPayment,
     Catalog,
     ChargeState,
     ImmortalTier,
@@ -43,17 +46,21 @@ from app.domain.pricing import check_installments, check_total, price_lines, sum
 if TYPE_CHECKING:
     from decimal import Decimal
 
+    from pydantic import SecretStr
+
     from app.domain.ports import CardBrake, OrderRepository, PaymentGateway
 
 logger = logging.getLogger(__name__)
 
-_FINGERPRINT_VERSION: Final = b"v1:"
+_FINGERPRINT_VERSION: Final = b"v2:"
 _SWEEP_BATCH: Final = 50
+_FORGET_BATCH: Final = 500
 _CARDS_PAUSED: Final = (
-    "Muitos cartões foram recusados agora há pouco, então o cartão está em pausa por alguns minutos. "
-    "Nada foi cobrado, e o Pix continua funcionando."
+    "Por segurança, o pagamento com cartão está suspenso por alguns minutos. "
+    "Nada foi cobrado, e o Pix continua disponível."
 )
-_PIX_DECLINED: Final = "O banco não aceitou este pedido. Confira nome, CPF e e-mail e feche a Mochila de novo."
+_PIX_DECLINED: Final = "O banco não aceitou este pedido. Confira nome, CPF e e-mail e faça um novo pedido."
+_NO_MESSAGE: Final = "Sem recado no mural, este campo precisa ficar vazio."
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +101,7 @@ class CheckoutService:
         token = new_token()
         fingerprint = self._fingerprint(command)
         async with self._locks.hold(idempotency_key):
+            await self._refuse_stale_page(command, order.total, idempotency_key)
             reservation = await self._orders.reserve(
                 NewOrder(
                     order=order,
@@ -111,17 +119,28 @@ class CheckoutService:
                 await self._orders.add_token(reservation.order.id, hash_token(token))
             return PlacedOrder(order=await self._reload(reservation.order.id), token=token)
 
+    async def _refuse_stale_page(self, command: PlaceOrder, total: Decimal, idempotency_key: UUID) -> None:
+        """Só cobra quem aceitou os textos vigentes e viu o valor de hoje.
+
+        Um pedido que já pode ter sido cobrado volta mesmo assim: recusá-lo levaria o convidado a começar outro e pagar
+        duas vezes.
+        """
+        if command.privacy_version != PRIVACY_VERSION:
+            refusal: DomainError = PrivacyOutdatedError()
+        elif command.expected_total not in {None, total}:
+            refusal = TotalChangedError()
+        else:
+            return
+        existing = await self._orders.get_by_key(idempotency_key)
+        if existing is None or existing.is_known_uncharged:
+            raise refusal
+
     def _build_order(self, command: PlaceOrder) -> Order:
         limits = self._limits
         if len(command.lines) > limits.max_lines:
-            message = f"A Mochila aguenta até {limits.max_lines} itens."
+            message = f"Cada pedido aceita até {limits.max_lines} presentes."
             raise InvalidInputError(errors=(FieldError("lines", message),))
-        nickname = clean_nickname(command.nickname, max_length=limits.nickname_max_length)
-        message = (
-            None if command.message is None else clean_message(command.message, max_length=limits.message_max_length)
-        )
-        if message is None and command.immortal_tier is not ImmortalTier.NONE:
-            raise ImmortalNeedsMessageError
+        nickname, message = self._mural_texts(command)
         lines = price_lines(self._catalog, command.lines)
         gifts_total = sum_lines(lines)
         immortal_total = self._catalog.immortal_price(command.immortal_tier)
@@ -129,6 +148,7 @@ class CheckoutService:
         capabilities = self._gateway.capabilities
         check_total(total, capabilities=capabilities, max_total=limits.max_order_total)
         check_installments(total, command.payment, capabilities=capabilities)
+        now = datetime.now(UTC)
         return Order(
             id=OrderId(uuid7()),
             status=OrderStatus.PENDING,
@@ -143,20 +163,37 @@ class CheckoutService:
             installments=command.installments,
             payer_name=command.payer.full_name,
             payer_email=command.payer.email,
-            created_at=datetime.now(UTC),
+            created_at=now,
+            privacy_version=command.privacy_version,
+            privacy_accepted_at=now,
         )
+
+    def _mural_texts(self, command: PlaceOrder) -> tuple[str | None, str | None]:
+        """Apelido e recado, já moderados. Sem recado não há o que moderar, e nada pode vir junto."""
+        if command.immortal_tier is ImmortalTier.NONE:
+            sent = (("message", command.message), ("nickname", command.nickname))
+            errors = tuple(FieldError(field, _NO_MESSAGE) for field, text in sent if text is not None)
+            if errors:
+                raise InvalidInputError(errors=errors)
+            return None, None
+        if command.message is None:
+            raise ImmortalNeedsMessageError
+        message = clean_message(command.message, max_length=self._limits.message_max_length)
+        if command.nickname is None:
+            return None, message
+        return clean_nickname(command.nickname, max_length=self._limits.nickname_max_length), message
 
     async def _charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> None:
         is_card = order.method is PaymentMethod.CREDIT_CARD
-        if is_card and (wait := self._card_brake.retry_after()) is not None:
+        if is_card and (wait := self._card_brake.start(client_ip)) is not None:
             await self._orders.set_charge_state(order.id, ChargeState.NOT_CHARGED)
             raise RateLimitedError(_CARDS_PAUSED, retry_after=wait, not_charged=True)
+        declined = False
         try:
             charge = await self._gateway.create_charge(order, command, client_ip=client_ip)
         except PaymentDeclinedError as exc:
-            # Dados do pagador recusados não dizem nada sobre o cartão, que nem chegou ao gateway.
-            if is_card and not isinstance(exc, PayerRejectedError):
-                self._count_card_decline()
+            # Dados do pagador recusados não dizem nada sobre o cartão.
+            declined = not isinstance(exc, PayerRejectedError)
             await self._orders.mark_declined(order.id)
             raise
         except PaymentAmbiguousError:
@@ -169,10 +206,9 @@ class CheckoutService:
             raise
         else:
             await self._orders.save_charge(order.id, charge)
-
-    def _count_card_decline(self) -> None:
-        if self._card_brake.record_decline():
-            logger.error("card_brake_tripped")
+        finally:
+            if is_card and self._card_brake.finish(client_ip, declined=declined):
+                logger.error("card_brake_tripped")
 
     async def is_known_uncharged(self, idempotency_key: UUID) -> bool:
         """Diz se é certo que nenhum envio recebido com esta chave cobrou ou está cobrando. Na dúvida, `False`."""
@@ -192,6 +228,9 @@ class CheckoutService:
         if order.status is not OrderStatus.PENDING:
             return
         if order.charge_state is ChargeState.NOT_CHARGED:
+            # O pedido guardado tem o preço de quando foi feito, que pode não ser mais o da tela.
+            if command.expected_total not in {None, order.total}:
+                raise TotalChangedError
             if await self._orders.claim_charge(order.id):
                 await self._charge(order, command, client_ip=client_ip)
             return
@@ -219,6 +258,10 @@ class CheckoutService:
             return False
         await self._orders.save_charge(order.id, charge)
         return True
+
+    async def forget_unpaid(self, *, created_before: datetime) -> int:
+        """Quem não pagou não tem recibo a guardar: sem isto, o banco e os backups cresceriam a cada tentativa."""
+        return await self._orders.delete_unpaid(created_before=created_before, limit=_FORGET_BATCH)
 
     async def expire_unconfirmed(self, *, attempted_before: datetime) -> tuple[OrderId, ...]:
         """Expira pedidos pendentes que o gateway não conhece. Um webhook válido que chegue depois ainda vence."""
@@ -248,13 +291,22 @@ class CheckoutService:
         return order
 
     def _fingerprint(self, command: PlaceOrder) -> str:
-        canonical = json.dumps(command.model_dump(), default=_reveal, sort_keys=True, ensure_ascii=False)
+        """Reconhece a repetição do mesmo envio. Fica no banco, então nada sensível entra na conta.
+
+        Nem como hash o CVV pode ser guardado depois da autorização (PCI DSS 3.3.1). Do cartão vão só os quatro
+        últimos dígitos, que bastam para notar que a pessoa trocou de cartão. A versão dos termos e o total ficam de
+        fora porque quem os preenche é a página: recarregada depois de uma mudança, ela manda outros com o mesmo pedido.
+        """
+        body = command.model_dump(
+            exclude={
+                "privacy_version": True,
+                "expected_total": True,
+                "payer": {"cpf"},
+                "payment": {"card", "billing"},
+            },
+        )
+        if isinstance(command.payment, CardPayment):
+            body["card_last_digits"] = command.payment.card.number.get_secret_value()[-4:]
+        canonical = json.dumps(body, sort_keys=True, ensure_ascii=False)
         message = _FINGERPRINT_VERSION + canonical.encode()
         return hmac.new(self._fingerprint_key, message, hashlib.sha256).hexdigest()
-
-
-def _reveal(value: object) -> str:
-    if isinstance(value, SecretStr):
-        return value.get_secret_value()
-    message = f"tipo inesperado no pedido: {type(value).__name__}"
-    raise TypeError(message)

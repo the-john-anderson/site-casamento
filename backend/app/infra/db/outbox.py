@@ -47,6 +47,15 @@ class SqliteEmailOutbox:
             for row in _rows.validate_python(rows)
         )
 
+    async def is_pending(self, email_id: OutboxId) -> bool:
+        async with self._database.read() as connection:
+            rows = await fetch_all(
+                connection,
+                "SELECT 1 FROM email_outbox WHERE id = :id AND status = 'pending'",
+                {"id": str(email_id)},
+            )
+        return bool(rows)
+
     async def mark_sent(self, email_id: OutboxId, *, at: datetime) -> None:
         await self._update("status = 'sent', attempts = attempts + 1, sent_at = :at", email_id, at=timestamp(at))
 

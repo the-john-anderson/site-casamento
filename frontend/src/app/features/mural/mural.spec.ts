@@ -4,7 +4,9 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { provideAudio } from '../../core/audio/provide-audio';
+import { SectionScroller } from '../../core/stage/section-scroller';
 import { CatalogStore } from '../../core/state/catalog.store';
+import { Motion } from '../../shared';
 import { catalogJson, muralEntryJson, problemJson } from '../../testing/fixtures';
 import { Mural } from './mural';
 
@@ -75,37 +77,55 @@ describe('Mural', () => {
     http.verify();
   });
 
-  it('separa o Hall da Fama do mural comum, na ordem do servidor', async () => {
+  it('abre com o Hall da Fama (lendários primeiro) e depois o mural comum', async () => {
     await open(
       feed({
-        hall_of_fame: [entry(1, { tier: 'legendary' }), entry(2, { tier: 'gold' })],
-        entries: [entry(4), entry(3)],
+        hall_of_fame: [
+          entry(2, { tier: 'gold' }),
+          entry(1, { tier: 'legendary' }),
+          entry(5, { tier: 'gold' }),
+          entry(6, { tier: 'legendary' }),
+        ],
+        entries: [entry(4), entry(3, { nickname: 'Anônimo' })],
       }),
     );
-    expect(names('hall')).toEqual(['Convidado 1', 'Convidado 2']);
-    expect(names('mural')).toEqual(['Convidado 4', 'Convidado 3']);
-    const hall = root.querySelector('[data-testid="hall"]');
-    const board = root.querySelector('[data-testid="mural"]');
+    expect(names('hall-of-fame')).toEqual([
+      'Convidado 1',
+      'Convidado 6',
+      'Convidado 2',
+      'Convidado 5',
+    ]);
+    expect(names('mural-board')).toEqual(['Convidado 4', 'Anônimo']);
+    const hall = root.querySelector('[data-testid="hall-of-fame"]');
+    const board = root.querySelector('[data-testid="mural-board"]');
     if (!hall || !board) {
-      throw new Error('Faltou uma das listas');
+      throw new Error('Faltou uma das seções');
     }
     expect(hall.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(root.querySelectorAll('.holo')).toHaveLength(1);
-    expect(root.querySelector('.holo')?.closest('[data-tier]')?.getAttribute('data-tier')).toBe(
-      'legendary',
-    );
+
+    // Coroa e destaque só aparecem em gold e legendary; holográfico só em legendary.
+    const cards = Array.from(root.querySelectorAll('app-mural-card'));
+    for (const card of cards) {
+      const tier = card.getAttribute('data-tier');
+      const hasCrown = card.querySelector('.plate pm-icon[name="crown"]') !== null;
+      const hasShine = card.querySelector('.shine') !== null;
+      const hasHolo = card.querySelector('.holo') !== null;
+      expect(hasCrown).toBe(tier !== 'common');
+      expect(hasShine).toBe(tier !== 'common');
+      expect(hasHolo).toBe(tier === 'legendary');
+    }
   });
 
   it('mostra HTML de convidado como texto', async () => {
     await open(feed({ entries: [entry(1, { nickname: XSS, message: XSS, item_names: [XSS] })] }));
-    expect(names('mural')).toEqual([XSS]);
+    expect(names('mural-board')).toEqual([XSS]);
     expect(root.querySelector('.message')?.textContent).toBe(XSS);
     expect(root.querySelector('.gifts')?.textContent).toContain(XSS);
     expect(root.querySelector('script, img[src="x"], [onerror]')).toBeNull();
     expect('pwned' in window).toBe(false);
   });
 
-  it('nunca mostra valor nem percentual, mesmo se a API mandar', async () => {
+  it('nunca mostra valor, percentual nem menção a avó ou divórcio', async () => {
     const leaked = {
       amount: '1234.56',
       total: '1234.56',
@@ -120,9 +140,13 @@ describe('Mural', () => {
       }),
     );
     const html = new XMLSerializer().serializeToString(root);
-    expect(names('mural')).toEqual(['Convidado 2']);
+    expect(names('mural-board')).toEqual(['Convidado 2']);
     expect(html).not.toMatch(/1\.?234|77[.,%]|R\$/);
     expect(root.textContent).not.toContain('%');
+    expect(root.textContent).not.toMatch(/av[oó]|div[oó]rc|separa|pens[aã]o/i);
+    expect(root.querySelector('[data-testid=hall-of-fame]')?.textContent).toContain(
+      'O recado que o admin não apaga. Pode caprichar na humilhação pública dos noivos — só não escreva nada que exija advogado na segunda-feira.',
+    );
   });
 
   it('usa o sprite do catálogo e resume muitos presentes', async () => {
@@ -131,9 +155,6 @@ describe('Mural', () => {
     await loaded;
     const item_names = ['Sofá da Soneca Lendária', 'Item aposentado', 'C', 'D', 'E'];
     await open(feed({ entries: [entry(1, { item_names }), entry(2, { item_names: [] })] }));
-    expect(root.querySelector('.gifts img')?.getAttribute('src')).toBe(
-      '/assets/sprites/sofa-soneca.webp',
-    );
     expect(root.querySelectorAll('.gifts li')).toHaveLength(3);
     expect(root.querySelector('summary')?.textContent).toMatch(/e mais 2\s+presentes/);
     expect(root.querySelectorAll('.gifts')).toHaveLength(1);
@@ -157,7 +178,7 @@ describe('Mural', () => {
     more.click();
     http.expectOne(`/api/mural?before=${cursor}`).flush(feed({ entries: [entry(1)] }));
     await settle();
-    expect(names('mural')).toEqual(['Convidado 3', 'Convidado 2', 'Convidado 1']);
+    expect(names('mural-board')).toEqual(['Convidado 3', 'Convidado 2', 'Convidado 1']);
     expect(root.textContent).toContain('Mais 1 recado no mural.');
     expect(document.activeElement?.textContent).toContain('Fim do mural');
   });
@@ -172,34 +193,55 @@ describe('Mural', () => {
       .expectOne(`/api/mural?before=${cursor}`)
       .flush(problemJson('internal', 500), { status: 500, statusText: 'Erro' });
     await settle();
-    expect(names('mural')).toEqual(['Convidado 2']);
+    expect(names('mural-board')).toEqual(['Convidado 2']);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Detalhe de internal.');
     expect(button('Tentar de novo')).toBe(more);
     expect(document.activeElement).toBe(more);
     more.click();
     http.expectOne(`/api/mural?before=${cursor}`).flush(feed({ entries: [entry(1)] }));
     await settle();
-    expect(names('mural')).toEqual(['Convidado 2', 'Convidado 1']);
+    expect(names('mural-board')).toEqual(['Convidado 2', 'Convidado 1']);
   });
 
   it('refresh() troca os recados sem esvaziar a tela', async () => {
     await open(feed({ entries: [entry(1)] }));
     const refreshed = fixture.componentInstance.refresh();
     await fixture.whenStable();
-    expect(names('mural')).toEqual(['Convidado 1']);
+    expect(names('mural-board')).toEqual(['Convidado 1']);
     http.expectOne('/api/mural').flush(feed({ entries: [entry(2), entry(1)] }));
     await refreshed;
     await settle();
-    expect(names('mural')).toEqual(['Convidado 2', 'Convidado 1']);
+    expect(names('mural-board')).toEqual(['Convidado 2', 'Convidado 1']);
   });
 
-  it('convida a escrever quando está vazio', async () => {
+  it('convida a escrever quando está vazio e mantém CTA para a lojinha', async () => {
     await fixture.whenStable();
     expect(root.textContent).toContain('Lendo os recados...');
     await open(feed());
     expect(root.textContent).toContain('grilo');
     expect(root.textContent).toContain('O pedestal está vago');
+    expect(root.textContent).not.toMatch(/av[oó]|div[oó]rc/i);
+    expect(root.querySelector('[data-testid="mural-cta"]')).not.toBeNull();
     expect(root.querySelector('a[href="/#lojinha"]')).not.toBeNull();
+  });
+
+  it('os convites do mural levam à lojinha pelo mesmo caminho das pílulas', async () => {
+    const follow = vi.spyOn(TestBed.inject(SectionScroller), 'follow').mockReturnValue();
+    await open(feed());
+    const invites = [...root.querySelectorAll<HTMLAnchorElement>('a[href="/#lojinha"]')];
+    expect(invites.map((link) => link.textContent.trim())).toEqual([
+      'Quero ser imortal',
+      'Escolher e escrever',
+      'Escolha um presente',
+    ]);
+    for (const link of invites) {
+      const click = new MouseEvent('click', { cancelable: true });
+      link.dispatchEvent(click);
+      expect(follow).toHaveBeenLastCalledWith(click, 'lojinha', 'smooth');
+    }
+    vi.spyOn(TestBed.inject(Motion), 'reduced').mockReturnValue(true);
+    invites[0]?.dispatchEvent(new MouseEvent('click', { cancelable: true }));
+    expect(follow).toHaveBeenLastCalledWith(expect.anything(), 'lojinha', 'instant');
   });
 
   it('explica a falha e tenta de novo', async () => {
@@ -213,24 +255,23 @@ describe('Mural', () => {
     http.expectOne('/api/mural').flush(feed({ entries: [entry(1)] }));
     await settle();
     expect(root.querySelector('[role="alert"]')).toBeNull();
-    expect(names('mural')).toEqual(['Convidado 1']);
+    expect(names('mural-board')).toEqual(['Convidado 1']);
   });
 
-  it('mostra uma prévia do Hall grande e pausa o brilho', async () => {
-    const hall_of_fame = Array.from({ length: 14 }, (_, n) => entry(n + 1, { tier: 'legendary' }));
+  it('mostra uma prévia do Hall grande e abre o resto', async () => {
+    const hall_of_fame = Array.from({ length: 14 }, (_, n) =>
+      entry(n + 1, { tier: n === 0 ? 'legendary' : 'gold' }),
+    );
     await open(feed({ hall_of_fame }));
-    expect(names('hall')).toHaveLength(12);
+    expect(names('hall-of-fame')).toHaveLength(12);
     button('Ver os 14 imortais').click();
-    button('Pausar o brilho').click();
     await fixture.whenStable();
-    expect(names('hall')).toHaveLength(14);
-    expect(root.querySelector('.hall')?.hasAttribute('data-still')).toBe(true);
-    expect(button('Ligar o brilho')).toBeTruthy();
+    expect(names('hall-of-fame')).toHaveLength(14);
   });
 });
 
 describe('Mural fora da tela', () => {
-  it('só marca a animação holográfica como ativa enquanto ela aparece', async () => {
+  it('só marca brilho dourado e holográfico como ativo enquanto aparece na tela', async () => {
     const callbacks: ((visible: boolean) => void)[] = [];
     vi.stubGlobal(
       'IntersectionObserver',
@@ -256,19 +297,24 @@ describe('Mural fora da tela', () => {
     await fixture.whenStable();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/mural')
-      .flush(feed({ hall_of_fame: [entry(1, { tier: 'legendary' })] }));
+      .flush(
+        feed({
+          hall_of_fame: [entry(1, { tier: 'legendary' }), entry(2, { tier: 'gold' })],
+        }),
+      );
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
-    const holo = (fixture.nativeElement as HTMLElement).querySelector('.holo');
-    expect(holo?.hasAttribute('data-onscreen')).toBe(false);
+    const shines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.shine'));
+    expect(shines).toHaveLength(2);
+    expect(shines.every((node) => !node.hasAttribute('data-onscreen'))).toBe(true);
     callbacks.forEach((notify) => {
       notify(true);
     });
-    expect(holo?.hasAttribute('data-onscreen')).toBe(true);
+    expect(shines.every((node) => node.hasAttribute('data-onscreen'))).toBe(true);
     callbacks.forEach((notify) => {
       notify(false);
     });
-    expect(holo?.hasAttribute('data-onscreen')).toBe(false);
+    expect(shines.every((node) => !node.hasAttribute('data-onscreen'))).toBe(true);
     fixture.destroy();
     vi.unstubAllGlobals();
   });

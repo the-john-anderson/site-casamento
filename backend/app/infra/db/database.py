@@ -1,26 +1,20 @@
 """Conexões SQLite: uma de escrita (transações em série) e uma só de leitura, em WAL."""
 
 import asyncio
-import logging
-import re
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import aiosqlite
 
 from app.domain.errors import StorageError
+from app.infra.db.migrator import migrate, set_pragma
 from app.infra.db.rows import fetch_all
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
+    from pathlib import Path
 
-logger = logging.getLogger(__name__)
-
-_MIGRATIONS_DIR: Final = Path(__file__).parent / "migrations"
-_MIGRATION_NAME: Final = re.compile(r"(?P<version>\d{4})_[a-z0-9_]+\.sql")
 _BUSY_TIMEOUT_MS: Final = 5000
 
 
@@ -35,10 +29,12 @@ class Database:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         try:
             self._writer = await _connect(self._path)
-            await _pragma(self._writer, "journal_mode = WAL")
-            await _migrate(self._writer)
+            # O que é apagado vira zeros no arquivo, e o VACUUM não deixa cópia do banco no disco temporário.
+            for setting in ("journal_mode = WAL", "secure_delete = ON", "temp_store = MEMORY"):
+                await set_pragma(self._writer, setting)
+            await migrate(self._writer)
             self._reader = await _connect(self._path)
-            await _pragma(self._reader, "query_only = ON")
+            await set_pragma(self._reader, "query_only = ON")
         except BaseException:
             await self.close()
             raise
@@ -65,6 +61,25 @@ class Database:
             except BaseException:
                 await connection.rollback()
                 raise
+
+    async def scrub(self) -> None:
+        """Tira do arquivo as sobras do que já foi apagado.
+
+        O `secure_delete` zera as linhas apagadas, mas páginas antigas continuam no WAL, e o SQLite pode deixar
+        cópias soltas ao redistribuir linhas entre páginas. O VACUUM reescreve só o que ainda existe. Como ele pode
+        falhar por falta de memória, o WAL é esvaziado antes também.
+        """
+        connection = _require(self._writer)
+        async with self._write_lock:
+            try:
+                _ = await fetch_all(connection, "PRAGMA wal_checkpoint(TRUNCATE)", {})
+                _ = await connection.execute("VACUUM")
+                rows = await fetch_all(connection, "PRAGMA wal_checkpoint(TRUNCATE)", {})
+            except sqlite3.Error as exc:
+                raise _storage_error(exc) from exc
+        if rows[0]["busy"]:
+            message = "o WAL ainda está em uso por outra leitura"
+            raise StorageError(message)
 
     @asynccontextmanager
     async def read(self) -> AsyncGenerator[aiosqlite.Connection]:
@@ -99,41 +114,6 @@ async def _connect(path: Path) -> aiosqlite.Connection:
     connection = await aiosqlite.connect(path, isolation_level=None)
     connection.row_factory = sqlite3.Row
     # FULL: em WAL, o NORMAL pode perder em uma queda de luz um commit já confirmado ao Asaas.
-    for pragma in ("foreign_keys = ON", f"busy_timeout = {_BUSY_TIMEOUT_MS}", "synchronous = FULL"):
-        await _pragma(connection, pragma)
+    for setting in ("foreign_keys = ON", f"busy_timeout = {_BUSY_TIMEOUT_MS}", "synchronous = FULL"):
+        await set_pragma(connection, setting)
     return connection
-
-
-async def _pragma(connection: aiosqlite.Connection, setting: str) -> None:
-    # Um cursor aberto com linhas por ler impede o COMMIT seguinte, então ele é fechado aqui.
-    async with connection.execute(f"PRAGMA {setting}"):
-        pass
-
-
-def _pending_migrations(applied: set[int]) -> list[tuple[int, str]]:
-    found: dict[int, str] = {}
-    for path in sorted(_MIGRATIONS_DIR.glob("*.sql")):
-        match = _MIGRATION_NAME.fullmatch(path.name)
-        if match is None or int(match["version"]) in found:
-            message = f"migração com nome inválido ou repetido: {path.name}"
-            raise StorageError(message)
-        found[int(match["version"])] = path.read_text(encoding="utf-8")
-    return [(version, sql) for version, sql in found.items() if version not in applied]
-
-
-async def _migrate(connection: aiosqlite.Connection) -> None:
-    _ = await connection.execute(
-        "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL) STRICT"
-    )
-    rows = await fetch_all(connection, "SELECT version FROM schema_migrations", {})
-    applied = {int(str(row["version"])) for row in rows}
-    for version, sql in _pending_migrations(applied):
-        now = datetime.now(UTC).isoformat()
-        record = f"INSERT INTO schema_migrations (version, applied_at) VALUES ({version}, '{now}');"  # noqa: S608
-        try:
-            # O executescript confirma qualquer transação aberta, então BEGIN e COMMIT vão dentro do script.
-            _ = await connection.executescript(f"BEGIN IMMEDIATE;\n{sql}\n{record}\nCOMMIT;")
-        except sqlite3.Error:
-            await connection.rollback()
-            raise
-        logger.info("migration_applied", extra={"version": version})

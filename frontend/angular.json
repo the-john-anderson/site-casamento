@@ -19,7 +19,13 @@
             "outputMode": "static",
             "tsConfig": "tsconfig.app.json",
             "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": ["src/styles.css"]
+            "styles": ["src/styles.css"],
+            "allowedCommonJsDependencies": ["automation-events"],
+            "define": {
+              "LEGAL_CONTROLLER_NAME": "''",
+              "LEGAL_CONTROLLER_DOCUMENT": "''",
+              "LEGAL_CONTACT_EMAIL": "''"
+            }
           },
           "configurations": {
             "production": {

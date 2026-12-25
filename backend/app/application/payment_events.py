@@ -88,6 +88,9 @@ async def _apply(tx: PaymentEventTransaction, order: Order, status: OrderStatus,
         if order.message is not None:
             await tx.publish_mural_entry(MuralEntryId(uuid7()), order.id, at=now)
         for kind in EmailKind:
+            # Pago depois de anonimizado, o pedido não tem mais para quem mandar o recibo.
+            if kind is EmailKind.GUEST_RECEIPT and order.payer_email is None:
+                continue
             await tx.enqueue_email(OutboxId(uuid7()), order.id, kind, at=now)
     elif status is OrderStatus.REFUNDED:
         await tx.remove_mural_entry(order.id)

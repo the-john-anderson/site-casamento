@@ -1,4 +1,4 @@
-import { registerLocaleData } from '@angular/common';
+import { registerLocaleData, ViewportScroller } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import {
   type ApplicationConfig,
@@ -8,13 +8,17 @@ import {
 import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import {
   provideRouter,
+  RouteReuseStrategy,
   withComponentInputBinding,
   withInMemoryScrolling,
+  withNavigationErrorHandler,
   withRouterConfig,
 } from '@angular/router';
 
-import { routes } from './app.routes';
+import { HomeReuse, routes } from './app.routes';
 import { provideAudio } from './core/audio/provide-audio';
+import { SectionScroller } from './core/stage/section-scroller';
+import { recoverNavigation } from './shell/recover-navigation';
 
 registerLocaleData(localePt);
 
@@ -25,9 +29,12 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' }),
-      // Clicar de novo em "Lojinha" rola até ela mesmo com #lojinha já na URL.
+      // Um link para `#lojinha` rola até ela mesmo com o fragmento já na URL.
       withRouterConfig({ onSameUrlNavigation: 'reload' }),
+      withNavigationErrorHandler(recoverNavigation),
     ),
+    { provide: RouteReuseStrategy, useExisting: HomeReuse },
+    { provide: ViewportScroller, useExisting: SectionScroller },
     // A hidratação incremental injetaria scripts inline, que a CSP do nginx bloqueia.
     provideClientHydration(withNoIncrementalHydration()),
     provideAudio(),

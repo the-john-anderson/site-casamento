@@ -11,9 +11,16 @@ COPY package.json package-lock.json .npmrc ./
 COPY scripts ./scripts
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
-# Origem pública do site, gravada nas metatags Open Graph.
+# Origem pública do site (metatags Open Graph) e identidade do controlador (/privacidade e /termos).
 ARG SITE_URL=http://127.0.0.1:8080
-RUN SITE_URL="$SITE_URL" npm run build \
+ARG LEGAL_CONTROLLER_NAME=
+ARG LEGAL_CONTROLLER_DOCUMENT=
+ARG LEGAL_CONTACT_EMAIL=
+RUN SITE_URL="$SITE_URL" \
+    LEGAL_CONTROLLER_NAME="$LEGAL_CONTROLLER_NAME" \
+    LEGAL_CONTROLLER_DOCUMENT="$LEGAL_CONTROLLER_DOCUMENT" \
+    LEGAL_CONTACT_EMAIL="$LEGAL_CONTACT_EMAIL" \
+    npm run build \
     && mkdir /out \
     && cp -a dist/poke-mart/browser /out/html \
     && node nginx/csp.mjs /out/html /out/csp.conf \

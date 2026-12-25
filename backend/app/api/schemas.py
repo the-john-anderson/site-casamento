@@ -133,9 +133,9 @@ class AdminOrderLineView(DomainModel):
 class AdminOrderView(DomainModel):
     id: UUID
     status: OrderStatus
-    nickname: str
-    payer_name: str
-    payer_email: str
+    nickname: str | None
+    payer_name: str | None
+    payer_email: str | None
     message: str | None
     immortal_tier: ImmortalTier
     total: Money
@@ -144,6 +144,9 @@ class AdminOrderView(DomainModel):
     lines: tuple[AdminOrderLineView, ...]
     created_at: datetime
     paid_at: datetime | None
+    privacy_version: str | None
+    privacy_accepted_at: datetime | None
+    anonymized_at: datetime | None
 
     @classmethod
     def build(cls, order: Order) -> Self:
@@ -169,6 +172,9 @@ class AdminOrderView(DomainModel):
             ),
             created_at=order.created_at,
             paid_at=order.paid_at,
+            privacy_version=order.privacy_version,
+            privacy_accepted_at=order.privacy_accepted_at,
+            anonymized_at=order.anonymized_at,
         )
 
 

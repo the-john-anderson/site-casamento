@@ -1,0 +1,74 @@
+:host {
+  display: block;
+}
+
+/* Cupom de papel, picotado embaixo. */
+aside {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 12px;
+  padding: 1.5rem 1.25rem 1.25rem;
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+}
+
+aside::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: linear-gradient(90deg, var(--md-inverse-surface) 50%, transparent 0) 0 0 / 24px 12px;
+  content: '';
+}
+
+h2 {
+  font-size: var(--text-title);
+}
+
+dl {
+  display: grid;
+  gap: 0.5rem;
+}
+
+dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+dt {
+  min-width: 0;
+}
+
+dd {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 3px dashed currentcolor;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.problem {
+  padding: 0.625rem 0.875rem;
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.problem:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.fine {
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}

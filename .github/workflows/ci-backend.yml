@@ -103,19 +103,17 @@ jobs:
           working-directory: scripts
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - name: Instala o ffmpeg
-        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
       - run: uv sync --locked
       - run: uv run --no-sync ruff check --output-format=github .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync basedpyright
       - run: uv run --no-sync pytest
-      - name: Confere os assets do site
-        run: uv run --no-sync python generate_placeholders.py --check
+      - name: Confere a prévia do WhatsApp
+        run: uv run --no-sync python generate_og_image.py --check
       - name: ShellCheck
         run: |
           docker run --rm --network none -v "${GITHUB_WORKSPACE}:/mnt:ro" "${SHELLCHECK_IMAGE}" -x \
-            scripts/sqlite_backup.sh scripts/tests/sqlite_backup_test.sh
+            scripts/sqlite_backup.sh scripts/tests/sqlite_backup_test.sh scripts/tests/nginx_hardening_test.sh
       - name: Teste do backup
         run: |
           docker run --rm -v "${GITHUB_WORKSPACE}/scripts:/scripts:ro" "${ALPINE_IMAGE}" \

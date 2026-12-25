@@ -13,6 +13,7 @@ from app.api.order_events import OrderStreams
 from app.api.services import ApiOptions, RateLimits, Services
 from app.application.admin import AdminService
 from app.application.checkout import CheckoutService, OrderLimits
+from app.application.keyed_lock import KeyedLock
 from app.application.mural import MuralService
 from app.application.orders import OrderQueries
 from app.application.payment_events import PaymentEventService
@@ -28,7 +29,7 @@ from app.infra.db.orders import SqliteOrderRepository
 from app.infra.db.outbox import SqliteEmailOutbox
 from app.infra.notifier import InProcessNotifier
 from app.infra.payments.mock import MockPaymentGateway
-from app.infra.security.rate_limit import SlidingWindowCardBrake, SlidingWindowLimiter, StreamSlots
+from app.infra.security.rate_limit import ClientLimiter, SlidingWindowCardBrake, StreamSlots
 from tests.factories import pix_payload
 
 if TYPE_CHECKING:
@@ -89,6 +90,8 @@ class World:
     signals: SignalRecorder
     streams: OrderStreams
     rate_limits: RateLimits
+    order_locks: KeyedLock[OrderId]
+    admin: AdminService
 
 
 @pytest.fixture(scope="session")
@@ -155,14 +158,16 @@ def build_world(
     payment_events = PaymentEventService(orders=orders, notifier=signals, email_worker=signals)
     pix_recovery = PixRecovery(checkout)
     queries = OrderQueries(orders)
+    order_locks: KeyedLock[OrderId] = KeyedLock()
     streams = OrderStreams(
-        queries=queries, notifier=signals, slots=StreamSlots(total=4, per_key=2), max_seconds=30, ping_seconds=15
+        queries=queries, notifier=signals, slots=StreamSlots(total=4, per_client=2), max_seconds=30, ping_seconds=15
     )
     # Folgados: as rajadas dos testes saem do mesmo IP. Os limites têm testes próprios.
     rate_limits = RateLimits(
-        requests=SlidingWindowLimiter(limit=10_000, window_seconds=60),
-        orders=SlidingWindowLimiter(limit=1_000, window_seconds=60),
+        requests=ClientLimiter(limit=10_000, window_seconds=60),
+        orders=ClientLimiter(limit=1_000, window_seconds=60),
     )
+    admin = AdminService(SqliteAdminRepository(database), order_locks=order_locks)
     services = Services(
         options=ApiOptions(
             cookie_secure=False,
@@ -180,7 +185,7 @@ def build_world(
         payment_events=payment_events,
         pix_recovery=pix_recovery,
         mural=MuralService(SqliteMuralRepository(database)),
-        admin=AdminService(SqliteAdminRepository(database)),
+        admin=admin,
         authenticate_admin=_authenticate,
         parse_webhook=PaymentEvent.model_validate_json,
         resolve_client_ip=_peer_ip,
@@ -200,6 +205,8 @@ def build_world(
         signals=signals,
         streams=streams,
         rate_limits=rate_limits,
+        order_locks=order_locks,
+        admin=admin,
     )
 
 

@@ -6,9 +6,9 @@ from pydantic import TypeAdapter
 
 from app.api.body import read_json
 from app.api.openapi import ADMIN, problems, requires
-from app.api.schemas import AdminMuralView, AdminOrdersView, HideEntry
+from app.api.schemas import AdminMuralView, AdminOrdersView, AdminOrderView, HideEntry
 from app.api.services import Services
-from app.domain.models import AdminMuralEntry, SalesSummary
+from app.domain.models import AdminMuralEntry, OrderId, SalesSummary
 from app.infra.request_context import current_request_context
 
 _hide_commands: TypeAdapter[HideEntry] = TypeAdapter(HideEntry)
@@ -40,6 +40,14 @@ def build_admin_router(services: Services) -> APIRouter:
     @router.get("/orders", openapi_extra=secured, responses=problems("validation"))
     async def orders(before: Before = None, limit: Limit = 50) -> AdminOrdersView:
         return AdminOrdersView.build(await services.admin.orders(before=before, limit=limit))
+
+    @router.delete(
+        "/orders/{order_id}/personal-data",
+        openapi_extra=secured,
+        responses=problems("not-found", "order-pending", "validation"),
+    )
+    async def anonymize(order_id: UUID) -> AdminOrderView:
+        return AdminOrderView.build(await services.admin.anonymize(OrderId(order_id)))
 
     @router.get("/mural", openapi_extra=secured, responses=problems("validation"))
     async def mural(before: Before = None, limit: Limit = 50) -> AdminMuralView:

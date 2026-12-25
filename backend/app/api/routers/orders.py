@@ -13,7 +13,6 @@ from app.api.services import Services
 from app.domain.errors import IdempotencyKeyMissingError
 from app.domain.models import OrderId, PlaceOrder
 from app.infra.request_context import current_request_context
-from app.infra.security.client_ip import rate_limit_key
 
 _COOKIE: Final = "order_token"
 _COOKIE_MAX_AGE: Final = 7 * 24 * 60 * 60
@@ -72,8 +71,8 @@ def build_orders_router(services: Services) -> APIRouter:
     async def order_events(order_id: UUID, order_token: OrderToken = None) -> OrderEventsResponse:
         await services.order_queries.authorize(OrderId(order_id), order_token)
         context = current_request_context()
-        client_key = rate_limit_key(context.client_ip if context else "")
-        return OrderEventsResponse(services.order_streams, OrderId(order_id), client_key=client_key)
+        client_ip = context.client_ip if context else ""
+        return OrderEventsResponse(services.order_streams, OrderId(order_id), client_ip=client_ip)
 
     return router
 

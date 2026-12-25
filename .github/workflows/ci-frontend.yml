@@ -95,17 +95,10 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
         run: npm run e2e
-      - name: Log do nginx sem dado pessoal
-        # Corpo acima do limite: o nginx recusa e, no nível "error", registraria o IP e a query string.
+      - name: Endurecimento e log do nginx
+        # Roda após o Playwright: valida 413 sem IP/query, sanitização de caminhos no log JSON e 429 do limit_req.
         working-directory: .
-        run: |
-          head -c 40000 /dev/zero > "${RUNNER_TEMP}/grande"
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
-            --data-binary "@${RUNNER_TEMP}/grande" 'http://127.0.0.1:8080/api/orders?sonda=1')"
-          test "${status}" = 413
-          docker compose logs --no-color --no-log-prefix frontend > "${RUNNER_TEMP}/nginx.log"
-          grep --quiet '"status":413' "${RUNNER_TEMP}/nginx.log"
-          if grep --extended-regexp 'sonda=1|client: ' "${RUNNER_TEMP}/nginx.log"; then exit 1; fi
+        run: ./scripts/tests/nginx_hardening_test.sh
       - name: Logs dos containers
         if: failure()
         working-directory: .

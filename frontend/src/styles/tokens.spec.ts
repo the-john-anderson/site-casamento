@@ -65,3 +65,15 @@ describe('contraste dos tokens (WCAG AA)', () => {
     expect(contrast('md-outline', 'md-surface-container-high')).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('camadas', () => {
+  it('a tela PRESS START cobre tudo, e as pílulas ficam abaixo dos avisos', () => {
+    const layers = Array.from(css.matchAll(/--z-(\w+): (\d+);/g), ({ 1: name = '', 2: level }) => ({
+      name,
+      level: Number(level),
+    }));
+    layers.sort((a, b) => a.level - b.level);
+    expect(layers.map(({ name }) => name)).toEqual(['sticky', 'pills', 'toast', 'skip', 'gate']);
+    expect(new Set(layers.map(({ level }) => level)).size).toBe(layers.length);
+  });
+});

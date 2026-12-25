@@ -9,6 +9,7 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from pydantic import SecretStr
 
 from app.domain.models import (
+    PRIVACY_VERSION,
     Billing,
     Card,
     CardPayment,
@@ -33,6 +34,9 @@ DECLINED_CARD: Final = "4000000000000002"
 AMBIGUOUS_CARD: Final = "4000000000000044"
 
 type Json = dict[str, object]
+
+# O pedido padrão tem recado comum: R$ 320,00 em presentes mais R$ 1,00.
+WITHOUT_MESSAGE: Final[Json] = {"immortal_tier": "none", "message": None, "nickname": None}
 
 
 class LineInputFactory(ModelFactory[LineInput]):
@@ -67,9 +71,11 @@ class CardPaymentFactory(ModelFactory[CardPayment]):
 
 
 class PlaceOrderFactory(ModelFactory[PlaceOrder]):
-    nickname = "Tia do Pavê"
+    immortal_tier = ImmortalTier.COMMON
     message = "Felicidades!"
-    immortal_tier = ImmortalTier.NONE
+    nickname = "Tia do Pavê"
+    privacy_version = PRIVACY_VERSION
+    expected_total = None
 
     @classmethod
     def lines(cls) -> tuple[LineInput, ...]:
@@ -89,7 +95,7 @@ class OrderFactory(ModelFactory[Order]):
     charge_state = ChargeState.IN_FLIGHT
     nickname = "Tia do Pavê"
     message = "Felicidades!"
-    immortal_tier = ImmortalTier.NONE
+    immortal_tier = ImmortalTier.COMMON
     lines = (
         OrderLine(
             item_id="sofa-soneca",
@@ -99,7 +105,7 @@ class OrderFactory(ModelFactory[Order]):
         ),
     )
     gifts_total = Decimal("320.00")
-    immortal_total = Decimal("0.00")
+    immortal_total = Decimal("1.00")
     method = PaymentMethod.PIX
     installments = 1
     payer_name = "Maria da Silva"
@@ -109,6 +115,9 @@ class OrderFactory(ModelFactory[Order]):
     pix = None
     created_at = datetime(2027, 5, 1, 12, 0, tzinfo=UTC)
     paid_at = None
+    privacy_version = PRIVACY_VERSION
+    privacy_accepted_at = datetime(2027, 5, 1, 12, 0, tzinfo=UTC)
+    anonymized_at = None
 
     @classmethod
     def id(cls) -> OrderId:
@@ -120,7 +129,7 @@ class PaymentEventFactory(ModelFactory[PaymentEvent]):
     kind = PaymentEventKind.PAID
     payment_id = None
     installment_id = None
-    value = Decimal("320.00")
+    value = Decimal("321.00")
 
     @classmethod
     def event_id(cls) -> str:
@@ -133,9 +142,10 @@ class PaymentEventFactory(ModelFactory[PaymentEvent]):
 
 def pix_payload(**changes: object) -> Json:
     payload: Json = {
-        "nickname": "Tia do Pavê",
+        "immortal_tier": "common",
         "message": "Felicidades!",
-        "immortal_tier": "none",
+        "nickname": "Tia do Pavê",
+        "privacy_version": PRIVACY_VERSION,
         "lines": [{"item_id": "sofa-soneca", "amount": "320.00"}],
         "payer": {"full_name": "Maria da Silva", "cpf": VALID_CPF, "email": "maria@example.com"},
         "payment": {"method": "pix"},

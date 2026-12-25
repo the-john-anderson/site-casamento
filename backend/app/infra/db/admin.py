@@ -1,15 +1,24 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from app.domain.models import ItemTotal, Order, SalesSummary
 from app.domain.money import from_cents
-from app.infra.db.rows import fetch_all, fetch_orders
+from app.infra.db.rows import fetch_all, fetch_orders, timestamp
 
 if TYPE_CHECKING:
+    from datetime import datetime
     from uuid import UUID
 
+    from app.domain.models import OrderId
     from app.infra.db.database import Database
+
+# O recado no mural, a credencial do convidado e os e-mails na fila somem com os dados do pedido.
+_PERSONAL_ROWS: Final = (
+    "DELETE FROM mural_entries WHERE order_id = :id",
+    "DELETE FROM order_tokens WHERE order_id = :id",
+    "DELETE FROM email_outbox WHERE order_id = :id",
+)
 
 
 class _TotalsRow(BaseModel):
@@ -82,3 +91,22 @@ class SqliteAdminRepository:
                 "WHERE :before IS NULL OR id < :before ORDER BY id DESC LIMIT :n",
                 {"before": str(before) if before else None, "n": limit},
             )
+
+    async def anonymize_order(self, order_id: OrderId, *, at: datetime) -> Order | None:
+        key = {"id": str(order_id)}
+        async with self._database.transaction() as connection:
+            cursor = await connection.execute(
+                "UPDATE orders SET payer_name = NULL, payer_email = NULL, nickname = NULL, message = NULL, "
+                "fingerprint = '', pix_qr_code = NULL, pix_copy_paste = NULL, pix_expires_at = NULL, "
+                "anonymized_at = :at WHERE id = :id AND status <> 'pending' AND anonymized_at IS NULL",
+                {**key, "at": timestamp(at)},
+            )
+            # Só na primeira vez: um pagamento posterior põe na fila o aviso ao casal, que não tem dado do convidado.
+            if cursor.rowcount == 1:
+                for statement in _PERSONAL_ROWS:
+                    _ = await connection.execute(statement, key)
+            orders = await fetch_orders(connection, "WHERE id = :id", key)
+        return orders[0] if orders else None
+
+    async def scrub(self) -> None:
+        await self._database.scrub()

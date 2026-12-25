@@ -33,7 +33,6 @@ test-results/
 *.db-shm
 *.db-wal
 backups/
-media-src/
 
 .DS_Store
 .idea/

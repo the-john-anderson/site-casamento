@@ -1,22 +1,23 @@
-<section class="hall" aria-labelledby="hall-titulo" [attr.data-still]="still() ? '' : null">
+<section class="hall" data-testid="hall-of-fame" aria-labelledby="hall-titulo">
   <div class="stars" aria-hidden="true"></div>
   <div class="page">
     <header class="hall-header">
-      <pm-icon name="crown" />
+      <span class="crown-badge" aria-hidden="true">
+        <pm-icon name="crown" />
+      </span>
       <h2 id="hall-titulo">Hall da Fama</h2>
-      <p>Recados imortais: gravados na pedra, à prova de traça, sogra e atualização de sistema.</p>
-      @if (canPauseShine()) {
-        <button pmButton type="button" variant="outlined" (click)="still.set(!still())">
-          <pm-icon [name]="still() ? 'play' : 'star'" />
-          {{ still() ? 'Ligar o brilho' : 'Pausar o brilho' }}
-        </button>
-      }
+      <p>
+        O recado que o admin não apaga. Pode caprichar na humilhação pública dos noivos — só não
+        escreva nada que exija advogado na segunda-feira.
+      </p>
     </header>
 
     @if (hall().length > 0) {
-      <ul class="hall-grid" data-testid="hall" [pmStaggerList]="feed.version()">
+      <ul class="hall-grid">
         @for (entry of shownHall(); track entry.id) {
-          <li [attr.data-tier]="entry.tier"><app-mural-card [entry]="entry" /></li>
+          <li [attr.data-tier]="entry.tier" [style.--shine-delay.s]="($index % 5) * -1.1">
+            <app-mural-card [entry]="entry" />
+          </li>
         }
       </ul>
       @if (shownHall().length < hall().length) {
@@ -31,10 +32,10 @@
         <div class="statue" aria-hidden="true"><pm-icon name="crown" /></div>
         @if (feed.loaded()) {
           <p>
-            O pedestal está vago. A gente até lustrou. Quem deixar o primeiro Recado Imortal mora
-            aqui para sempre.
+            O pedestal está vago e já foi lustrado três vezes. O primeiro Recado Imortal estreia o
+            topo do Hall, com coroa e tudo, e os noivos que lutem com o que você escrever.
           </p>
-          <a pmButton routerLink="/" fragment="lojinha">Quero ser imortal</a>
+          <a pmButton href="/#lojinha" (click)="goToShop($event)"> Quero ser imortal </a>
         } @else if (feed.error()) {
           <p>As portas do Hall emperraram. Elas abrem assim que o mural voltar.</p>
         } @else {
@@ -43,16 +44,19 @@
       </div>
     }
   </div>
-  <div class="hills" aria-hidden="true"></div>
+  <div class="skyline" aria-hidden="true"></div>
 </section>
 
-<section class="meadow" aria-labelledby="mural-titulo">
+<section class="plaza" aria-labelledby="mural-titulo">
   <div class="page">
-    <div class="board">
+    <div class="board" data-testid="mural-board">
       <header class="board-header">
         <div>
           <h2 id="mural-titulo">Mural de recados</h2>
-          <p>Vale zoeira. A avó também lê.</p>
+          <p>
+            A história do casal acabou ali em cima. Agora quem fala é a plateia: conselho, elogio,
+            vexame da época da faculdade. John &amp; Laila aguentam.
+          </p>
         </div>
         @if (feed.loaded()) {
           <button
@@ -68,7 +72,7 @@
       </header>
 
       @if (feed.items().length > 0) {
-        <ul class="notes" data-testid="mural" [pmStaggerList]="feed.version()">
+        <ul class="notes">
           @for (entry of feed.items(); track entry.id) {
             <li [class.long]="isLong(entry)"><app-mural-card [entry]="entry" /></li>
           }
@@ -77,10 +81,10 @@
         <div class="notice">
           <p class="notice-title">Dá para ouvir o grilo daqui.</p>
           <p>
-            Ninguém escreveu ainda. O primeiro recado entra para a história, e para o print do grupo
-            da família.
+            Ninguém estreou o mural ainda. O primeiro recado ganha moral eterna com John &amp; Laila
+            — e print garantido no grupo da família.
           </p>
-          <a pmButton routerLink="/" fragment="lojinha">Escolher um presente e escrever</a>
+          <a pmButton href="/#lojinha" (click)="goToShop($event)">Escolher e escrever</a>
         </div>
       } @else if (!feed.error()) {
         <p class="sr-only" role="status">Lendo os recados...</p>
@@ -110,9 +114,26 @@
           </button>
         </p>
       } @else if (feed.items().length > 0) {
-        <p #end class="center end" tabindex="-1">Fim do mural. Você leu tudo, que dedicação!</p>
+        <p #end class="center end" tabindex="-1">
+          Fim do mural. Você leu tudo — agora desce ali para a lojinha!
+        </p>
       }
       <p class="sr-only" role="status">{{ announcement() }}</p>
     </div>
+
+    <aside class="shop-bridge" aria-labelledby="mural-cta-titulo">
+      <div class="bridge-copy">
+        <p class="bridge-eyebrow">Próxima parada · Lojinha</p>
+        <h3 id="mural-cta-titulo">Quer imortalizar sua zoeira aqui em cima?</h3>
+        <p>
+          Escolha um presente logo abaixo e decida na Mochila se quer deixar um recado comum ou
+          subir direto para o Hall da Fama.
+        </p>
+      </div>
+      <a pmButton size="lg" href="/#lojinha" data-testid="mural-cta" (click)="goToShop($event)">
+        Escolha um presente
+        <pm-icon name="arrow-down" />
+      </a>
+    </aside>
   </div>
 </section>

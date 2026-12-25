@@ -8,12 +8,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { ApiClient } from '../../core/api/api-client';
 import { type MuralEntry } from '../../core/api/models';
+import { SectionScroller } from '../../core/stage/section-scroller';
 import { type Page, PagedList } from '../../core/state/paged-list';
-import { Button, Icon, Motion, StaggerList } from '../../shared';
+import { Button, Icon, Motion } from '../../shared';
 import { MuralCard } from './mural-card';
 
 interface MuralFeed extends Page<MuralEntry> {
@@ -22,10 +22,15 @@ interface MuralFeed extends Page<MuralEntry> {
 
 const HALL_PREVIEW = 12;
 const LONG_MESSAGE = 140;
+const TIER_ORDER: Readonly<Record<MuralEntry['tier'], number>> = {
+  legendary: 0,
+  gold: 1,
+  common: 2,
+};
 
 @Component({
   selector: 'app-mural',
-  imports: [Button, Icon, MuralCard, RouterLink, StaggerList],
+  imports: [Button, Icon, MuralCard],
   templateUrl: './mural.html',
   styleUrl: './mural.css',
 })
@@ -33,6 +38,7 @@ export class Mural {
   private readonly api = inject(ApiClient);
   private readonly injector = inject(Injector);
   private readonly motion = inject(Motion);
+  private readonly scroller = inject(SectionScroller);
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
 
   protected readonly feed = new PagedList<MuralEntry, MuralFeed>(async (before) => {
@@ -40,15 +46,14 @@ export class Mural {
     return { items: page.entries, next: page.next_before, hall: page.hall_of_fame };
   });
   protected readonly wholeHall = signal(false);
-  protected readonly still = signal(false);
   protected readonly announcement = signal('');
 
-  protected readonly hall = computed(() => this.feed.first()?.hall ?? []);
+  /** Lendários sempre no topo do Hall, preservando a ordem do servidor dentro de cada nível. */
+  protected readonly hall = computed(() =>
+    [...(this.feed.first()?.hall ?? [])].sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier]),
+  );
   protected readonly shownHall = computed(() =>
     this.wholeHall() ? this.hall() : this.hall().slice(0, HALL_PREVIEW),
-  );
-  protected readonly canPauseShine = computed(
-    () => !this.motion.reduced() && this.hall().some(({ tier }) => tier === 'legendary'),
   );
   protected readonly placeholders = [0, 1, 2];
 
@@ -73,6 +78,10 @@ export class Mural {
 
   protected isLong(entry: MuralEntry): boolean {
     return entry.message.length > LONG_MESSAGE;
+  }
+
+  protected goToShop(event: MouseEvent): void {
+    this.scroller.follow(event, 'lojinha', this.motion.reduced() ? 'instant' : 'smooth');
   }
 
   protected async loadMore(): Promise<void> {

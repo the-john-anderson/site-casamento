@@ -1,79 +1,99 @@
-<section #track class="track" aria-labelledby="scroll-world-title">
-  <a
-    #skip
-    pmButton
-    class="skip"
-    variant="tonal"
-    href="/#lojinha"
-    data-testid="skip-to-shop"
-    (click)="goToShop($event)"
-    >Pular para a lojinha</a
-  >
+<section
+  #track
+  class="track"
+  data-testid="world"
+  [attr.data-phase]="phase()"
+  aria-labelledby="scroll-world-title"
+>
+  <div #stage class="stage" data-line="0">
+    <canvas #canvas class="world-canvas" data-testid="world-canvas" aria-hidden="true"></canvas>
 
-  <div #stage class="stage" data-act="0">
-    <canvas #canvas aria-hidden="true"></canvas>
-
-    @for (act of acts; track act.tag; let i = $index) {
-      <div class="act">
-        <picture>
-          <source [media]="stillMedia" [attr.srcset]="act.still" />
-          <img
-            [src]="act.cover"
-            [alt]="act.alt"
-            [width]="size.width"
-            [height]="size.height"
-            [attr.loading]="i === 0 ? 'eager' : 'lazy'"
-            [attr.fetchpriority]="i === 0 ? 'high' : null"
-            decoding="async"
-          />
-        </picture>
-        <div class="caption" [attr.data-caption]="i">
-          <pm-pixel-frame tone="paper">
-            <p class="tag">{{ act.tag }}</p>
-            <h2>{{ act.title }}</h2>
-            <p>{{ act.text }}</p>
-            @if (i === 0) {
-              <p class="hint" aria-hidden="true"><span class="caret"></span>Role para continuar</p>
-            }
-          </pm-pixel-frame>
-        </div>
+    <div class="hud-bar">
+      <div class="hud" data-testid="hud" aria-hidden="true">
+        <span class="hud-phase">FASE 1-{{ phase() }}</span>
+        <span class="hud-track">
+          <span #progressFill class="hud-fill"></span>
+        </span>
       </div>
-    }
 
-    <div class="act">
-      <picture class="cover">
-        <img
-          [src]="altar"
-          alt="Os dois bonequinhos no altar florido, com pétalas caindo ao anoitecer"
-          [width]="size.width"
-          [height]="size.height"
-          loading="lazy"
-          decoding="async"
-        />
-      </picture>
-      <div class="caption finale" data-caption="2" (focusin)="revealFinale()">
-        <h1 id="scroll-world-title">
-          <span class="sr-only">John &amp; Laila • 29 de Maio de 2027</span>
-          <pm-couple-names />
-          <span class="date" aria-hidden="true"
-            ><pm-icon name="heart" />29 de Maio de 2027<pm-icon name="heart"
-          /></span>
-        </h1>
-        <p class="lead">No caminho do altar, tem uma lojinha</p>
-        <a pmButton size="lg" href="/#lojinha" data-testid="enter-shop" (click)="goToShop($event)"
-          >Entrar na lojinha<pm-icon class="down" name="arrow-right"
-        /></a>
-      </div>
+      <a class="skip" href="/#mural" data-testid="skip-story" (click)="goToMural($event)">
+        Pular para o Mural<pm-icon class="skip-icon" name="arrow-down" />
+      </a>
     </div>
 
-    <div class="hud" aria-hidden="true">
-      @for (heart of [0, 1, 2]; track heart) {
-        <span #heart class="heart">
-          <pm-icon name="heart" />
-          <pm-icon class="full" name="heart" />
-        </span>
+    <div class="acts">
+      @for (chapter of chapters; track chapter.phase) {
+        <article class="act" [attr.data-act-phase]="chapter.phase">
+          <div class="still-backdrop" aria-hidden="true">
+            @if (!started()) {
+              <pm-couple class="still-couple" [pose]="chapter.pose" />
+            }
+            <canvas #stillCanvas class="still-canvas"></canvas>
+          </div>
+
+          <h2 class="sr-only">{{ chapter.code }}: {{ chapter.title }}</h2>
+          <p class="sr-only">{{ chapter.sceneAlt }}</p>
+
+          @for (beat of chapter.beats; track beat.line) {
+            <div
+              class="dialogue"
+              [class.is-active]="beat.line === activeLine()"
+              [attr.data-line]="beat.line"
+            >
+              <pm-pixel-frame tone="paper">
+                <div class="dialogue-head">
+                  <p class="speaker">{{ beat.speaker }}</p>
+                  <span class="step-badge" aria-hidden="true"
+                    >{{ beat.line + 1 }}/{{ totalBeats }}</span
+                  >
+                </div>
+                <p #speechLine class="speech" [attr.data-beat]="beat.line">
+                  <span class="speech-full">{{ beat.text }}</span>
+                  <span class="speech-typed" aria-hidden="true"></span>
+                </p>
+              </pm-pixel-frame>
+            </div>
+          }
+
+          @if (chapter.phase === 3) {
+            <div class="finale" data-line="7" (focusin)="revealFinale()">
+              <div class="finale-plaque">
+                <p class="stage-clear" aria-hidden="true">STAGE CLEAR!</p>
+                <h1 id="scroll-world-title">
+                  <span class="sr-only">John &amp; Laila • 29 de Maio de 2027 — STAGE CLEAR!</span>
+                  <pm-couple-names />
+                  <span class="date" aria-hidden="true"
+                    ><pm-icon name="heart" />29 de Maio de 2027<pm-icon name="heart"
+                  /></span>
+                </h1>
+              </div>
+
+              <div class="finale-invite">
+                <p class="lead">
+                  Continue rolando para o Mural de Recados — e depois passe na Poké Mart dos Noivos!
+                </p>
+                <a
+                  pmButton
+                  size="lg"
+                  href="/#mural"
+                  data-testid="enter-mural"
+                  (click)="goToMural($event)"
+                >
+                  Ver o Mural de Recados<pm-icon name="arrow-down" />
+                </a>
+              </div>
+            </div>
+          }
+        </article>
       }
     </div>
+
+    <app-story-nav
+      [activeLine]="activeLine()"
+      [totalBeats]="totalBeats"
+      [indices]="beatIndices"
+      [hidden]="activeLine() >= finaleLine"
+      (step)="step($event)"
+    />
   </div>
 </section>
-<div class="meadow-edge" aria-hidden="true"></div>

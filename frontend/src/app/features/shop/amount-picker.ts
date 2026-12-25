@@ -22,14 +22,13 @@ import {
   TextField,
 } from '../../shared';
 import { type AmountState } from './amount-state';
-
-/** Um arrasto dispara dezenas de eventos por segundo; moedinha demais vira ruído. */
-const COIN_INTERVAL_MS = 45;
+import { OWN_SOUNDS } from '../../core/audio/own-sounds';
 
 /** Slider, chips e campo livre do mesmo valor, com a legenda reagindo ao percentual. */
 @Component({
   selector: 'app-amount-picker',
   imports: [BrlPipe, Chip, PixelBurst, Sprite, TextField],
+  viewProviders: [OWN_SOUNDS],
   templateUrl: './amount-picker.html',
   styleUrl: './amount-picker.css',
   host: { '[class.overkill]': 'state().overkill()' },
@@ -47,7 +46,7 @@ export class AmountPicker {
   private readonly caption = viewChild.required<ElementRef<HTMLElement>>('caption');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly burst = viewChild.required(PixelBurst);
-  private lastCoinAt = 0;
+  private readonly field = viewChild.required(TextField);
 
   constructor() {
     let shownCaption: string | null = null;
@@ -72,11 +71,16 @@ export class AmountPicker {
     });
   }
 
+  /** O leitor de tela diz o rótulo e o erro do campo. */
+  focusAmount(): void {
+    this.field().focus();
+  }
+
   protected slide(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
       const percent = event.target.valueAsNumber;
       this.state().setPercent(percent);
-      this.playCoin(percent);
+      this.audio.playCoin(percent);
     }
   }
 
@@ -97,16 +101,9 @@ export class AmountPicker {
     }
   }
 
-  private playCoin(percent: number): void {
-    const now = performance.now();
-    if (now - this.lastCoinAt >= COIN_INTERVAL_MS) {
-      this.lastCoinAt = now;
-      this.audio.playCoin(percent);
-    }
-  }
-
   private celebrateOverkill(): void {
-    this.audio.playCoin(this.state().percent() ?? 100);
+    // Valores a 1 centavo do preço podem arredondar para 100%, mas já são Overkill.
+    this.audio.playCoin(Math.max(101, this.state().percent() ?? 101));
     this.burst().fire(26, 170);
     this.motion.play(this.stage().nativeElement, {
       scale: [1.12, 1],

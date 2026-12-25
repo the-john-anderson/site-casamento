@@ -3,7 +3,7 @@
 [project]
 name = "pokemart-scripts"
 version = "1.0.0"
-description = "Ferramentas de mídia e backup da Poké Mart de Casamento"
+description = "Prévia do WhatsApp, backup e expurgo de dados da Poké Mart de Casamento"
 requires-python = ">=3.13"
 dependencies = ["pillow==13.0.0"]
 

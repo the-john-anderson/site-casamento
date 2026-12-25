@@ -10,6 +10,8 @@ import {
   adminMuralDecoder,
   adminMuralEntryDecoder,
   type AdminMuralPage,
+  type AdminOrder,
+  adminOrderDecoder,
   adminOrdersDecoder,
   type AdminOrdersPage,
   type AdminSummary,
@@ -54,6 +56,7 @@ export class ApiClient {
   createOrder(order: OrderRequest, idempotencyKey: string): Promise<OrderView> {
     const body = {
       ...order,
+      expected_total: toApiMoney(order.expected_total),
       lines: order.lines.map(({ item_id, amount }) => ({ item_id, amount: toApiMoney(amount) })),
     };
     return send(
@@ -93,6 +96,16 @@ export class ApiClient {
         { timeout: READ_TIMEOUT_MS },
       ),
       adminMuralEntryDecoder,
+    );
+  }
+
+  /** Apaga de vez os dados pessoais do pedido (LGPD, art. 18). Não tem volta. */
+  anonymizeOrder(id: string): Promise<AdminOrder> {
+    return send(
+      this.http.delete<unknown>(`/api/admin/orders/${encodeURIComponent(id)}/personal-data`, {
+        timeout: READ_TIMEOUT_MS,
+      }),
+      adminOrderDecoder,
     );
   }
 

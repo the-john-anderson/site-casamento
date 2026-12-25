@@ -2,21 +2,31 @@
   display: block;
 }
 
-/* Toldo da loja: listras duras e barra em degraus. */
+/* Toldo da loja em degraus sem máscara: listras duras pintadas sobre o fundo da seção. */
 .awning {
-  height: 56px;
+  height: 50px;
   border-top: 6px solid var(--pm-ink);
-  background: repeating-linear-gradient(
-    90deg,
-    var(--pm-sky-3) 0 32px,
-    var(--md-inverse-surface) 32px 64px
-  );
-  mask:
-    linear-gradient(#000 0 0) top / 100% 38px no-repeat,
-    linear-gradient(90deg, transparent 4px, #000 4px 28px, transparent 28px) 0 38px / 32px 6px
-      repeat-x,
-    linear-gradient(90deg, transparent 8px, #000 8px 24px, transparent 24px) 0 44px / 32px 6px
-      repeat-x;
+  background:
+    repeating-linear-gradient(
+        90deg,
+        transparent 0 4px,
+        var(--pm-sky-3) 4px 28px,
+        transparent 28px 36px,
+        var(--md-inverse-surface) 36px 60px,
+        transparent 60px 64px
+      )
+      0 38px / 64px 6px repeat-x,
+    repeating-linear-gradient(
+        90deg,
+        transparent 0 8px,
+        var(--pm-sky-3) 8px 24px,
+        transparent 24px 40px,
+        var(--md-inverse-surface) 40px 56px,
+        transparent 56px 64px
+      )
+      0 44px / 64px 6px repeat-x,
+    repeating-linear-gradient(90deg, var(--pm-sky-3) 0 32px, var(--md-inverse-surface) 32px 64px) 0
+      0 / 64px 38px repeat-x;
 }
 
 .shop {
@@ -24,7 +34,7 @@
 }
 
 .intro {
-  max-width: 40rem;
+  max-width: 44rem;
 }
 
 .intro h2 {
@@ -32,10 +42,131 @@
   color: var(--md-primary);
 }
 
+/* Cartaz de vitrine retrô + MD3 Expressive: dourado vibrante, contorno de tinta e selo 21x. */
+.poster {
+  display: grid;
+  grid-template:
+    'stamp couple' auto
+    'copy copy' auto / auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.125rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: var(--shape-card);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--md-primary) 0 18px,
+    color-mix(in oklab, var(--md-primary) 88%, var(--md-inverse-surface)) 18px 36px
+  );
+  color: var(--pm-ink);
+  box-shadow:
+    inset 0 0 0 4px var(--md-inverse-surface),
+    0 6px 0 0 var(--pm-ink);
+}
+
+.poster-stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-area: stamp;
+  min-width: 7.25rem;
+  padding: 0.75rem 1.125rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: 1.5rem 0.5rem 1.5rem 0.5rem;
+  background: var(--md-tertiary-container);
+  color: var(--md-inverse-surface);
+  box-shadow:
+    inset 0 0 0 3px rgb(255 240 207 / 28%),
+    0 4px 0 0 var(--pm-ink);
+  font-family: var(--font-display);
+  line-height: 0.95;
+  text-align: center;
+  transform: rotate(-2deg);
+}
+
+.stamp-kicker {
+  font-size: 0.9375rem;
+  letter-spacing: 0.08em;
+}
+
+.stamp-num {
+  color: var(--md-primary);
+  font-size: clamp(2.75rem, 2.25rem + 2vw, 3.75rem);
+  font-weight: 600;
+  text-shadow: 0 3px 0 var(--pm-ink);
+}
+
+.stamp-foot {
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+}
+
+/* Os noivos comemoram por conta dos juros. */
+.poster-couple {
+  grid-area: couple;
+  justify-self: end;
+  width: 9rem;
+  max-width: 100%;
+}
+
+.poster-copy {
+  grid-area: copy;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.poster-ribbon {
+  --icon-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.75rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: var(--md-surface);
+  color: var(--md-primary);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#poster-title {
+  color: var(--pm-ink);
+  font-size: clamp(2.125rem, 1.35rem + 3.6vw, 4.25rem);
+  line-height: 0.94;
+  text-wrap: balance;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 rgb(255 240 207 / 75%);
+}
+
+.poster-sub {
+  max-width: 44rem;
+  color: var(--md-inverse-on-surface);
+  font-size: var(--text-body-lg);
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
 .aisles {
   display: flex;
   gap: 0.5rem;
-  margin: 1.25rem calc(-1 * clamp(1rem, 4vw, 2.5rem)) 0;
+  margin-inline: calc(-1 * clamp(1rem, 4vw, 2.5rem));
   padding: 0.375rem clamp(1rem, 4vw, 2.5rem);
   overflow-x: auto;
   scrollbar-width: none;
@@ -62,11 +193,54 @@
   background: var(--md-surface-container-highest);
 }
 
+/* Pílula expressiva do modo "Tô sem dinheiro": sempre visível sem precisar rolar para o lado. */
+.broke-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 0.5rem;
+  min-height: var(--pm-touch);
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  box-shadow:
+    inset 0 -3px 0 0 rgb(14 10 34 / 24%),
+    0 3px 0 0 var(--pm-ink);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background-color var(--motion-effects),
+    filter var(--motion-effects);
+}
+
+.broke-pill:hover {
+  filter: brightness(1.1);
+}
+
+.broke-pill small {
+  font-size: inherit;
+}
+
+/* Em tela estreita a explicação desce inteira, sem deixar uma palavra solta. */
+@media (width < 26rem) {
+  .broke-pill small {
+    display: block;
+    font-size: 0.9375rem;
+  }
+}
+
 .aisle {
   --shelf: var(--pm-sky-2);
   --sign: var(--md-tertiary);
   margin-top: 3.5rem;
-  scroll-margin-top: calc(var(--pm-topbar-height) + 1rem);
 }
 
 .aisle[data-category='sala'] {
@@ -111,34 +285,87 @@
   color: var(--md-on-surface-variant);
 }
 
+/* Compensa a folga interna dos cartões (que protege sombra e foco do contain: paint). */
 .goods {
   display: grid;
-  gap: 1rem;
+  margin: -4px -10px -8px;
+  gap: 0;
+}
+
+.goods > li {
+  min-width: 0;
 }
 
 .waiting {
-  margin-top: 2.5rem;
+  margin: 2.5rem 0 0;
+  gap: 1.25rem;
 }
 
 .closed {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
-  margin-top: 2rem;
+  --frame-padding: 1.5rem 1.25rem;
+  display: block;
+  max-width: 34rem;
+  margin: 2rem auto 0;
+  text-align: center;
+}
+
+.closed-title {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.closed button {
+  margin-top: 1rem;
 }
 
 @media (width >= 40rem) {
+  .poster {
+    grid-template:
+      'stamp copy' auto
+      'couple copy' auto / 9.5rem minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1.5rem 1.75rem;
+  }
+
+  .poster-stamp {
+    min-width: 8.5rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
   .aisles {
     flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0.25rem 0;
+    overflow: visible;
   }
 
   .goods {
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+    gap: 0.25rem;
   }
 }
 
 @media (width >= 64rem) {
+  .poster {
+    grid-template: 'stamp copy couple' auto / auto minmax(0, 1fr) 12rem;
+    padding: 1.75rem 2.25rem;
+  }
+
+  .poster-couple {
+    width: 12rem;
+  }
+
   .aisle {
     display: grid;
     grid-template-columns: 15rem 1fr;
@@ -148,7 +375,7 @@
 
   .sign {
     position: sticky;
-    top: calc(var(--pm-topbar-height) + 1.5rem);
+    top: calc(var(--pm-pills-top) + 1.5rem);
     align-self: start;
     margin: 0;
   }

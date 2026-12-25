@@ -1,6 +1,6 @@
 [codespell]
 # O codespell só conhece inglês. Textos em português (documentação, catálogo, workflows e telas) ficam de fora;
 # o que sobra são os identificadores e a configuração.
-skip = .git,*.md,*.lock,package-lock.json,node_modules,.venv,dist,coverage,.angular,catalog.json,*.html,*.svg,*.webp,*.png,*.ogg
+skip = .git,*.md,*.lock,package-lock.json,node_modules,.venv,dist,coverage,.angular,catalog.json,*.html,*.svg,*.png
 # Palavras portuguesas que aparecem em strings e comentários de código.
-ignore-words-list = ambiente,argumentos,ativo,atual,caracteres,caso,cliente,comando,comandos,comentario,componentes,composto,conter,controle,controles,copie,datas,eles,erro,erros,esse,exata,fale,falso,foto,ignora,inicial,instale,itens,ligar,limite,longe,meu,momentos,nome,nomes,numero,oficial,padrao,parametro,pares,pedido,pessoal,porta,prefere,projeto,recuperado,rende,repete,responde,ro,saem,sao,seguro,ser,serie,simular,sinal,som,springin,te,todo,tudo,ue,vai,validade,valor,variante,vew
+ignore-words-list = ambiente,argumentos,ativo,atual,caractere,caracteres,caso,cliente,comando,comandos,comentario,componentes,composto,conter,controle,controles,copie,datas,eles,elipse,envolve,erro,erros,esse,exata,exclusiv,fale,falso,fase,fases,finge,flor,foto,grat,ignora,inicial,instale,itens,leve,leves,ligar,limite,longe,mede,meu,meus,momento,momentos,nome,nomes,numero,oficial,padrao,parametro,pares,pedido,pessoal,porta,prefere,projeto,recuperado,rende,repete,responde,ro,saem,sao,seguro,seletor,sequencial,ser,serie,simular,sinal,som,springin,te,todo,tudo,ue,vai,valeu,validade,valor,variante,vew

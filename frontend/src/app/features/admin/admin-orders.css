@@ -31,7 +31,12 @@ th {
   font-weight: 700;
 }
 
+.erased {
+  color: var(--md-on-surface-variant);
+}
+
 .soft {
+  display: block;
   color: var(--md-on-surface-variant);
   font-size: var(--text-caption);
 }
@@ -79,6 +84,10 @@ th {
   border-bottom: 1px dashed var(--md-outline-variant);
 }
 
+.lines .soft {
+  display: inline;
+}
+
 dl {
   display: grid;
   gap: 0.75rem 1.5rem;
@@ -97,6 +106,63 @@ dd {
 
 .message {
   white-space: pre-line;
+}
+
+.erase {
+  --icon-size: 1.125rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--md-outline-variant);
+}
+
+.erase p {
+  flex: 1 1 18rem;
+  max-width: 34rem;
+  color: var(--md-on-surface-variant);
+}
+
+.failure {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--md-error);
+  border-radius: var(--shape-md);
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.failure .soft {
+  color: inherit;
+}
+
+.failure a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.warning {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.warning h3 {
+  margin-top: 0.5rem;
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.warning ul {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 1.25rem;
+  color: var(--md-on-surface-variant);
+  list-style: disc;
 }
 
 /* Celular: cada contribuição vira um cartão. */
@@ -139,7 +205,8 @@ dd {
     font-weight: 400;
   }
 
-  .toggle button {
+  .toggle button,
+  .erase button {
     width: 100%;
     margin-top: 0.375rem;
   }

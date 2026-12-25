@@ -52,7 +52,7 @@ def check_total(total: Decimal, *, capabilities: PaymentCapabilities, max_total:
         message = f"O valor mínimo para pagar é R$ {_brl(capabilities.min_charge)}."
         raise BelowFloorError(message)
     if total > max_total:
-        message = f"O valor máximo por pedido é R$ {_brl(max_total)}. Obrigado pela empolgação!"
+        message = f"O valor máximo por pedido é R$ {_brl(max_total)}."
         raise AboveLimitError(message)
 
 
@@ -68,7 +68,7 @@ def check_installments(total: Decimal, payment: PixPayment | CardPayment, *, cap
         raise _installments_error(message)
     any_brand = capabilities.max_installments_other_brands
     if count > any_brand and not is_visa_or_mastercard(payment.card.number.get_secret_value()):
-        message = f"Acima de {any_brand}x, só com Visa ou Mastercard."
+        message = f"Este cartão permite parcelar em até {any_brand}x. Escolha um número menor de parcelas."
         raise _installments_error(message)
 
 

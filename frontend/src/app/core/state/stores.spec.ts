@@ -4,7 +4,7 @@ import { catalogJson } from '../../testing/fixtures';
 import { ApiClient } from '../api/api-client';
 import { ApiError } from '../api/api-error';
 import { type Catalog, catalogDecoder } from '../api/models';
-import { MutePreference } from '../audio/mute-preference';
+import { AudioPreference } from '../audio/audio-preference';
 import { cents } from '../money/money';
 import { CatalogStore } from './catalog.store';
 import { MOCHILA_STORAGE_KEY, MochilaStore } from './mochila.store';
@@ -136,47 +136,84 @@ describe('MochilaStore', () => {
 });
 
 describe('OrderDraftStore', () => {
-  it('só cobra o Recado Imortal quando há recado', async () => {
+  it('sem recado não soma nem envia nada dele', async () => {
     await TestBed.inject(CatalogStore).load();
     TestBed.inject(MochilaStore).put('kit-ifood', cents(4000));
     const draft = TestBed.inject(OrderDraftStore);
-    draft.nickname.set('  Tia  ');
-    draft.selectedTier.set('gold');
-    expect(draft.total()).toBe(4000);
-    expect(draft.toPublicFields()).toMatchObject({
-      nickname: 'Tia',
-      message: null,
-      immortal_tier: 'none',
-    });
-    draft.message.set(' Viva! ');
-    expect(draft.total()).toBe(9000);
-    expect(draft.toPublicFields()).toMatchObject({ message: 'Viva!', immortal_tier: 'gold' });
-  });
-
-  it('limpa o recado depois do pedido pago', () => {
-    const draft = TestBed.inject(OrderDraftStore);
+    draft.selectedTier.set('legendary');
     draft.nickname.set('Tia');
     draft.message.set('Viva!');
-    draft.selectedTier.set('gold');
-    draft.clearMessage();
-    expect(draft.toPublicFields()).toMatchObject({
-      nickname: '',
-      message: null,
+    expect(draft.total()).toBe(4000);
+    expect(draft.toPublicFields()).toEqual({
       immortal_tier: 'none',
+      message: null,
+      nickname: null,
+      lines: [{ item_id: 'kit-ifood', amount: 4000 }],
     });
-    expect(draft.selectedTier()).toBe('none');
+  });
+
+  it.each([
+    ['common', 4100],
+    ['gold', 9000],
+    ['legendary', 14_000],
+  ] as const)('soma o recado %s ao total', async (tier, total) => {
+    await TestBed.inject(CatalogStore).load();
+    TestBed.inject(MochilaStore).put('kit-ifood', cents(4000));
+    const draft = TestBed.inject(OrderDraftStore);
+    draft.wantsMessage.set(true);
+    draft.selectedTier.set(tier);
+    draft.message.set(' Viva! ');
+    expect(draft.total()).toBe(total);
+    expect(draft.toPublicFields()).toMatchObject({ immortal_tier: tier, message: 'Viva!' });
+  });
+
+  it('o apelido é opcional', () => {
+    const draft = TestBed.inject(OrderDraftStore);
+    draft.wantsMessage.set(true);
+    draft.message.set('Viva!');
+    draft.nickname.set('   ');
+    expect(draft.toPublicFields().nickname).toBeNull();
+    draft.nickname.set('  Tia  ');
+    expect(draft.toPublicFields().nickname).toBe('Tia');
+  });
+
+  it('depois do pedido pago, apaga só o recado que foi com ele', () => {
+    const draft = TestBed.inject(OrderDraftStore);
+    draft.wantsMessage.set(true);
+    draft.selectedTier.set('gold');
+    draft.nickname.set('Tia');
+    draft.message.set(' Viva! ');
+    const sent = draft.messageFields();
+    for (const other of [
+      { immortal_tier: 'common' },
+      { message: 'Outro' },
+      { nickname: null },
+    ] as const) {
+      draft.clearSent({ ...sent, ...other });
+      expect(draft.messageFields()).toEqual(sent);
+    }
+    draft.clearSent(sent);
+    expect(draft.wantsMessage()).toBe(false);
+    expect(draft.selectedTier()).toBe('common');
+    expect([draft.message(), draft.nickname()]).toEqual(['', '']);
   });
 });
 
-describe('MutePreference', () => {
-  it('lembra a escolha', () => {
-    const mute = TestBed.inject(MutePreference);
-    mute.restore();
-    expect(mute.muted()).toBe(false);
-    mute.toggle();
+describe('AudioPreference', () => {
+  it('começa com som e lembra as duas escolhas', () => {
+    const audio = TestBed.inject(AudioPreference);
+    audio.restore();
+    expect([audio.muted(), audio.musicMuted()]).toEqual([false, false]);
+    audio.toggleMusic();
     TestBed.resetTestingModule();
-    const next = TestBed.inject(MutePreference);
+    const next = TestBed.inject(AudioPreference);
     next.restore();
-    expect(next.muted()).toBe(true);
+    expect([next.muted(), next.musicMuted()]).toEqual([false, true]);
+    next.toggleMute();
+    next.toggleMusic();
+    TestBed.resetTestingModule();
+    const last = TestBed.inject(AudioPreference);
+    last.restore();
+    expect([last.muted(), last.musicMuted()]).toEqual([true, false]);
   });
 });

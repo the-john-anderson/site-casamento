@@ -35,10 +35,9 @@ const policy = [
   "font-src 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  // blob: e data: atendem aos frames decodificados e ao QR Code do Pix.
-  "img-src 'self' data: blob:",
+  // data: atende ao QR Code do Pix.
+  "img-src 'self' data:",
   "manifest-src 'self'",
-  "media-src 'self' blob:",
   "object-src 'none'",
   ["script-src 'self'", ...[...scripts].sort()].join(' '),
   // O Angular injeta os estilos dos componentes em <style>; numa página estática não há como usar nonce.

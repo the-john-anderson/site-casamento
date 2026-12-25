@@ -1,0 +1,288 @@
+<app-legal-page
+  heading="Política de Privacidade"
+  siblingLabel="Termos de Uso"
+  siblingPath="/termos"
+  [toc]="toc"
+>
+  <p legalLead class="lead">
+    Quais dados pessoais este site usa, para quê, com quem são compartilhados, por quanto tempo
+    ficam guardados e como você exerce os seus direitos.
+  </p>
+
+  <section class="highlight" aria-labelledby="resumo">
+    <h2 id="resumo">Em resumo</h2>
+    <ul>
+      <li>
+        CPF e dados do cartão não são gravados neste site. Passam pelo nosso servidor só no momento
+        do pagamento e seguem para o Asaas, que processa a cobrança.
+      </li>
+      <li>Nome completo, CPF e e-mail nunca aparecem no mural público.</li>
+      <li>
+        O recado é opcional. Se você deixar um, ele fica público com o apelido que escolher, ou como
+        Anônimo, e sai do mural quando você pedir.
+      </li>
+      <li>Não há cookies de publicidade, de análise de audiência nem de rastreamento.</li>
+      <li>
+        Os dados pessoais ficam guardados até {{ retentionDeadline }}, {{ retentionDays }} dias
+        depois da festa. Em seguida, são apagados do site.
+      </li>
+    </ul>
+  </section>
+
+  <section id="controlador">
+    <h2>1. Quem responde pelos seus dados</h2>
+    <p>
+      Quem decide como os dados pessoais deste site são usados, o <strong>controlador</strong> na
+      linguagem da Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018), é:
+    </p>
+    <app-controller-card nameLabel="Controlador" />
+    <p>
+      Escreva para o canal de atendimento para tirar dúvidas, exercer os direitos da seção 6 ou
+      pedir a retirada de um recado.
+    </p>
+    <p>
+      Este é um site pessoal, feito para o casamento de John &amp; Laila, em {{ weddingDate }}. Como
+      agentes de tratamento de pequeno porte, não indicamos um encarregado (DPO): o canal acima
+      cumpre esse papel, como prevê o art. 11 da Resolução CD/ANPD nº 2/2022.
+    </p>
+  </section>
+
+  <section id="dados">
+    <h2>2. Quais dados usamos e para quê</h2>
+    <app-legal-table
+      caption="Os artigos citados são da LGPD."
+      [columns]="['Dado', 'Para quê e com que base legal', 'Onde fica']"
+      [rows]="dataRows"
+    />
+
+    <h3>O que é obrigatório</h3>
+    <p>
+      Nome completo e CPF, porque o Asaas não emite a cobrança sem eles, e e-mail, para enviar o
+      recibo. Sem esses três dados não é possível pagar. Apelido e recado são opcionais.
+    </p>
+
+    <h3>O que fica público</h3>
+    <p>
+      Se você deixar um recado, qualquer pessoa com o endereço do site vê o texto, o apelido (ou
+      Anônimo), o nome dos presentes e a data. O mural não mostra valores. Pedimos aos buscadores
+      que não indexem o site.
+    </p>
+    <p>
+      Não coloque no recado dados pessoais de outras pessoas, em especial de crianças e
+      adolescentes. Só adultos podem pagar neste site, e não pedimos dados sensíveis, como os de
+      saúde ou religião.
+    </p>
+
+    <h3>Decisões automáticas</h3>
+    <p>
+      Um filtro recusa recados com links, código HTML ou caracteres invisíveis. O site também limita
+      o número de pedidos por endereço IP e pausa o cartão quando há muitas recusas seguidas. A
+      análise de fraude do cartão é feita pelo Asaas. Se achar que foi barrado por engano, escreva
+      para o canal de atendimento, e nós revemos o caso (LGPD, art. 20).
+    </p>
+  </section>
+
+  <section id="compartilhamento">
+    <h2>3. Com quem compartilhamos</h2>
+    <p>
+      Não vendemos dados nem os usamos para publicidade. Estes serviços participam do funcionamento
+      do site:
+    </p>
+    <app-legal-table
+      caption="Serviços que tratam dados pessoais para este site."
+      [columns]="['Serviço', 'O que recebe e para quê', 'Onde e por quanto tempo']"
+      [rows]="serviceRows"
+    />
+
+    <div class="highlight" id="transferencia">
+      <h3>Transferência para fora do Brasil</h3>
+      <p>
+        Resend e Cloudflare tratam dados em outros países. Estas são as informações pedidas pelo
+        art. 17, § 2º, da Resolução CD/ANPD nº 19/2024:
+      </p>
+      <ul>
+        <li>
+          <strong>Forma e finalidade:</strong> envio do recibo e do aviso aos noivos, pelo Resend;
+          entrega e proteção do site, pela Cloudflare.
+        </li>
+        <li>
+          <strong>Destino:</strong> Estados Unidos. A Cloudflare usa também servidores em outros
+          países, em geral o mais próximo de você.
+        </li>
+        <li>
+          <strong>Duração:</strong> 30 dias no Resend. Na Cloudflare, o tempo de entregar cada
+          página, além dos registros técnicos de segurança.
+        </li>
+        <li>
+          <strong>Base legal:</strong> a transferência é necessária para atender ao seu pedido
+          (LGPD, art. 33, IX, com o art. 7º, V).
+        </li>
+        <li>
+          <strong>Responsabilidades e segurança:</strong> o controlador da seção 1 responde a você
+          pelo uso dos dados. Os serviços agem em nosso nome, com conexão criptografada.
+        </li>
+        <li>
+          <strong>Seus direitos:</strong> os da seção 6, inclusive o de apresentar petição à Agência
+          Nacional de Proteção de Dados (ANPD).
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="retencao">
+    <h2>4. Por quanto tempo guardamos</h2>
+    <p>
+      No site, os dados pessoais ficam até <strong>{{ retentionDeadline }}</strong>,
+      {{ retentionDays }} dias depois da festa. É o tempo para manter o mural no ar, tratar de
+      estornos e conferir as contas. Se você pedir, apagamos antes. Pedido que não foi pago é
+      apagado por inteiro em 30 dias.
+    </p>
+
+    <h3>Depois do prazo</h3>
+    <ul>
+      <li>
+        <strong>Os recados são apagados</strong>, inclusive os do Hall da Fama. Saem do mural e não
+        ficam arquivados no site.
+      </li>
+      <li>
+        <strong>Também apagamos</strong> nome, e-mail, apelido, código Pix, assinatura do envio,
+        credencial de acompanhamento e fila de e-mails de cada pedido.
+      </li>
+      <li>
+        <strong>Continuam, sem o seu nome,</strong> os presentes, os valores, a forma de pagamento,
+        as datas, o registro do aceite e o código da cobrança, para a conferência das contas e as
+        obrigações fiscais. Enquanto o Asaas guardar os registros dele, os noivos ainda conseguem,
+        por esse código, localizar o pagamento na conta do Asaas.
+      </li>
+    </ul>
+
+    <h3>Fora do banco de dados do site</h3>
+    <ul>
+      <li>
+        <strong>Cópias de segurança:</strong> são diárias e duram {{ backupDays }} dias. Um dado
+        apagado do site pode continuar nelas até lá. Se precisarmos restaurar uma cópia, refazemos
+        as exclusões.
+      </li>
+      <li>
+        <strong>E-mails:</strong> o recibo fica com você. Os avisos que os noivos recebem são
+        apagados da caixa de entrada deles no mesmo prazo do site.
+      </li>
+      <li>
+        <strong>Asaas:</strong> guarda nome, CPF e os registros do pagamento por pelo menos dez
+        anos, por exigência do Banco Central. Nós não podemos encurtar esse prazo.
+      </li>
+      <li>
+        <strong>Registros técnicos do servidor:</strong> trazem data, endereço da página e resultado
+        de cada acesso, sem IP, nome, CPF ou e-mail de convidados. Os mais antigos são substituídos
+        pelos novos.
+      </li>
+    </ul>
+  </section>
+
+  <section id="cookies">
+    <h2>5. O que fica no seu navegador</h2>
+    <p>
+      O site não usa cookies de publicidade, de análise de audiência nem de rastreamento, e não
+      carrega conteúdo de outros sites. Grava no seu navegador só o necessário para funcionar:
+    </p>
+    <app-legal-table
+      caption="Cookie e itens gravados pelo site."
+      [columns]="['Nome', 'Para que serve', 'Até quando']"
+      [rows]="browserRows"
+      [technical]="true"
+    />
+    <p>
+      A Cloudflare pode gravar um cookie próprio, como o <code>cf_clearance</code>, se precisar
+      conferir que um acesso não é automático. O painel dos noivos usa um cookie de login da
+      Cloudflare, que os convidados não recebem.
+    </p>
+    <p>
+      Você pode apagar tudo isso nas configurações do navegador. Se houver um Pix em andamento,
+      deixará de ver a tela desse pedido.
+    </p>
+  </section>
+
+  <section id="direitos">
+    <h2>6. Seus direitos</h2>
+    <p>A LGPD (arts. 18 e 20) garante a você, sem custo:</p>
+    <ul>
+      <li><strong>confirmar</strong> se temos dados seus e <strong>receber uma cópia</strong>;</li>
+      <li><strong>corrigir</strong> dados incompletos, errados ou desatualizados;</li>
+      <li>
+        <strong>anonimizar, bloquear ou apagar</strong> dados desnecessários, excessivos ou usados
+        em desacordo com a lei;
+      </li>
+      <li>
+        <strong>retirar o consentimento</strong> do recado, que sai do mural e é apagado, ou não dar
+        consentimento nenhum: sem recado, o presente vale do mesmo jeito;
+      </li>
+      <li><strong>saber com quem</strong> os dados foram compartilhados;</li>
+      <li><strong>levar os dados</strong> para outro serviço (portabilidade);</li>
+      <li>
+        <strong>opor-se</strong> a um uso que não dependa de consentimento, se ele descumprir a lei;
+      </li>
+      <li><strong>pedir revisão</strong> de decisões automáticas.</li>
+    </ul>
+
+    <h3>Como pedir</h3>
+    <ol>
+      <li>
+        Escreva para <app-contact-link />, de preferência do mesmo e-mail que você usou no
+        pagamento.
+      </li>
+      <li>Diga o que deseja e informe o código do pedido, que está no recibo.</li>
+      <li>
+        Podemos fazer uma pergunta para confirmar que os dados são seus. Respondemos em até 15 dias.
+      </li>
+    </ol>
+    <p>
+      Um pedido que ainda espera pagamento só pode ser apagado depois de pago, recusado ou vencido.
+      Apagar os dados não tem volta e não cancela o presente. Para cancelar o presente, veja
+      <a routerLink="/termos" fragment="estorno">Estorno, nos Termos de Uso</a>.
+    </p>
+
+    <h3>Se a resposta não resolver</h3>
+    <p>
+      Você pode apresentar uma
+      <a
+        href="https://www.gov.br/anpd/pt-br/canais_atendimento/cidadao-titular-de-dados/denuncia-peticao-de-titular-referente-lgpd"
+        rel="noopener noreferrer"
+        >petição à ANPD</a
+      >
+      ou procurar um órgão de defesa do consumidor. A ANPD pede que você fale conosco primeiro e
+      guarde o comprovante.
+    </p>
+  </section>
+
+  <section id="seguranca">
+    <h2>7. Como protegemos</h2>
+    <ul>
+      <li>
+        A conexão é criptografada entre o seu navegador, a Cloudflare, o nosso servidor, o Asaas e o
+        Resend.
+      </li>
+      <li>
+        CPF e dados do cartão não são gravados, e um filtro remove dados pessoais dos registros do
+        servidor.
+      </li>
+      <li>Só os noivos entram no painel que mostra nomes e valores, com login próprio.</li>
+      <li>
+        As cópias de segurança automáticas ficam no servidor. Os noivos mantêm outra, criptografada,
+        fora dele, pelos mesmos {{ backupDays }} dias.
+      </li>
+    </ul>
+    <p>
+      Se houver um incidente de segurança que possa causar risco ou dano relevante, avisamos você e
+      a ANPD nos prazos da Resolução CD/ANPD nº 15/2024.
+    </p>
+  </section>
+
+  <section id="alteracoes">
+    <h2>8. Mudanças nesta política</h2>
+    <p>
+      Se mudarmos a forma de usar os dados, publicamos aqui a nova versão, com nova data. Cada
+      pedido guarda a versão que você aceitou. Se a mudança atingir dados que já recebemos, avisamos
+      antes, pelo e-mail do pedido.
+    </p>
+  </section>
+</app-legal-page>

@@ -110,8 +110,15 @@ def _is_placeholder(sender: str) -> bool:
     return f".{domain}".endswith((".example", ".example.com"))
 
 
+def _without_slash(url: str) -> str:
+    return url.rstrip("/")
+
+
 HeaderSecret = Annotated[SecretStr, AfterValidator(_check_header_secret)]
 Sender = Annotated[str, StringConstraints(max_length=320), AfterValidator(_check_sender)]
+SiteUrl = Annotated[
+    str, StringConstraints(pattern=r"^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?$"), AfterValidator(_without_slash)
+]
 
 
 class Settings(BaseSettings):
@@ -143,6 +150,9 @@ class Settings(BaseSettings):
     resend_api_key: HeaderSecret | None = None
     email_from: Sender = "Poké Mart de Casamento <lojinha@example.com>"
     couple_emails: Annotated[tuple[Email, ...], NoDecode, BeforeValidator(_split_commas)] = ()
+    # Os dois vão no recibo do convidado: o link da Política de Privacidade e o contato.
+    site_url: SiteUrl | None = None
+    contact_email: Email | None = None
 
     admin_auth_mode: Literal["dev", "cloudflare"] = "dev"
     cf_access_team_domain: Annotated[
@@ -216,12 +226,18 @@ class Settings(BaseSettings):
             (not self.asaas_base_url.startswith("https://"), "ASAAS_BASE_URL precisa ser https em produção"),
             ("asaas_base_url" not in given, "ASAAS_BASE_URL é obrigatório em produção: o padrão é o sandbox"),
             (
+                not self.trusted_proxies,
+                "TRUSTED_PROXIES é obrigatório em produção: sem ele, todos os convidados dividem um só limite",
+            ),
+            (not self.admin_emails, "ADMIN_EMAILS é obrigatório em produção"),
+            (
                 any(network.prefixlen < _WIDEST_PROXY_PREFIX for network in self.trusted_proxies),
                 "TRUSTED_PROXIES não pode confiar em qualquer origem em produção",
             ),
             (not self.couple_emails, "COUPLE_EMAILS é obrigatório em produção"),
             ("email_from" not in given, "EMAIL_FROM é obrigatório em produção"),
             (_is_placeholder(self.email_from), "EMAIL_FROM ainda usa o domínio de exemplo"),
+            (self.site_url is not None and not self.site_url.startswith("https://"), "SITE_URL precisa ser https"),
             ("asaas_webhook_token" not in given, "ASAAS_WEBHOOK_TOKEN é obrigatório em produção"),
             (
                 "idempotency_secret" not in given or _is_short(self.idempotency_secret, _MIN_SECRET_LENGTH),

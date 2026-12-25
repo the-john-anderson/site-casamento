@@ -167,6 +167,9 @@ def test_nicknames_stay_on_one_line(text: str) -> None:
         cleaned = clean_nickname(text, max_length=40)
     except DomainError:
         return
+    if cleaned is None:
+        assert not text.strip()
+        return
     assert "\n" not in cleaned
     assert 1 <= len(cleaned) <= 40
 

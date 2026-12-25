@@ -6,10 +6,20 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.domain.errors import PaymentUnavailableError
-from app.domain.models import Charge, ChargeState, Order, OrderId, OrderStatus, PlaceOrder
+from app.domain.models import PRIVACY_VERSION, Charge, ChargeState, Order, OrderId, OrderStatus, PlaceOrder
 from app.infra.payments.mock import MockPaymentGateway
+from tests.adversarial.support import as_object, assert_problem
 from tests.conftest import World, post_order
-from tests.factories import AMBIGUOUS_CARD, DECLINED_CARD, VALID_CARD, VALID_CPF, card_payment, pix_payload
+from tests.factories import (
+    AMBIGUOUS_CARD,
+    DECLINED_CARD,
+    VALID_CARD,
+    VALID_CPF,
+    WITHOUT_MESSAGE,
+    Json,
+    card_payment,
+    pix_payload,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -127,10 +137,19 @@ async def test_interrupted_charge_is_never_repeated(client: httpx.AsyncClient, w
     ("changes", "status", "slug"),
     [
         ({"lines": [{"item_id": "nada", "amount": "50.00"}]}, 422, "unknown-item"),
-        ({"lines": [{"item_id": "air-fryer", "amount": "4.99"}]}, 422, "below-floor"),
+        (WITHOUT_MESSAGE | {"lines": [{"item_id": "air-fryer", "amount": "4.99"}]}, 422, "below-floor"),
         ({"lines": [{"item_id": "air-fryer", "amount": "50000.01"}]}, 422, "above-limit"),
         ({"message": "vem em site.com"}, 422, "message-rejected"),
+        ({"message": None, "immortal_tier": "common"}, 422, "immortal-needs-message"),
         ({"message": None, "immortal_tier": "gold"}, 422, "immortal-needs-message"),
+        ({"message": None, "immortal_tier": "legendary"}, 422, "immortal-needs-message"),
+        ({"immortal_tier": "none", "message": "oi", "nickname": None}, 422, "validation"),
+        ({"immortal_tier": "none", "message": None, "nickname": "Tia"}, 422, "validation"),
+        ({"immortal_tier": "none", "message": "http://golpe.com", "nickname": None}, 422, "validation"),
+        ({"nickname": "@golpe.com"}, 422, "message-rejected"),
+        ({"privacy_version": "2020-01-01"}, 422, "privacy-outdated"),
+        ({"privacy_version": None}, 422, "validation"),
+        ({"privacy_version": ""}, 422, "validation"),
         ({"payment": card_payment("378282246310005", installments=13)}, 422, "installments-invalid"),
         ({"payment": card_payment("378282246310005", installments=21)}, 422, "installments-invalid"),
         ({"lines": [{"item_id": "air-fryer", "amount": 50}]}, 422, "validation"),
@@ -146,6 +165,147 @@ async def test_refused_orders(
     assert response.status_code == status, response.text
     assert f'"type":"urn:pokemart:error:{slug}"' in response.text
     assert world.gateway.charges == {}
+
+
+@pytest.mark.parametrize(
+    ("tier", "extra", "total"),
+    [
+        ("none", "0.00", "320.00"),
+        ("common", "1.00", "321.00"),
+        ("gold", "50.00", "370.00"),
+        ("legendary", "100.00", "420.00"),
+    ],
+)
+async def test_the_message_adds_the_price_of_the_catalog(
+    client: httpx.AsyncClient, tier: str, extra: str, total: str
+) -> None:
+    changes = WITHOUT_MESSAGE if tier == "none" else {"immortal_tier": tier}
+    order = as_object(await post_order(client, str(uuid4()), **changes))
+    assert (order["immortal_tier"], order["gifts_total"]) == (tier, "320.00")
+    assert (order["immortal_total"], order["total"]) == (extra, total)
+
+
+async def test_the_floor_is_on_the_whole_order(client: httpx.AsyncClient) -> None:
+    """R$ 4,00 em presentes mais R$ 1,00 de recado chegam aos R$ 5,00 que o Asaas cobra."""
+    enough = await post_order(client, str(uuid4()), lines=[{"item_id": "air-fryer", "amount": "4.00"}])
+    assert enough.status_code == 201, enough.text
+    short = await post_order(client, str(uuid4()), lines=[{"item_id": "air-fryer", "amount": "3.99"}])
+    _ = assert_problem(short, 422, "below-floor")
+
+
+async def test_the_version_of_the_terms_is_required(client: httpx.AsyncClient) -> None:
+    body = {field: value for field, value in pix_payload().items() if field != "privacy_version"}
+    refused = await client.post("/api/orders", json=body, headers={"Idempotency-Key": str(uuid4())})
+    problem = assert_problem(refused, 422, "validation")
+    assert problem["errors"] == [{"field": "privacy_version", "message": "Campo obrigatório."}]
+
+
+async def test_optional_message_and_nickname_tiers(client: httpx.AsyncClient, world: World) -> None:
+    without = await post_order(client, str(uuid4()), **WITHOUT_MESSAGE)
+    assert without.status_code == 201, without.text
+    assert '"total":"320.00"' in without.text
+    assert '"immortal_total":"0.00"' in without.text
+    stored_without = await world.orders.get(_order_id(without))
+    assert stored_without is not None
+    assert (stored_without.nickname, stored_without.message) == (None, None)
+    assert stored_without.privacy_version == PRIVACY_VERSION
+    assert stored_without.privacy_accepted_at is not None
+    assert stored_without.privacy_accepted_at.tzinfo is not None
+
+    for nickname in (None, "", "   "):
+        created = await post_order(client, str(uuid4()), nickname=nickname)
+        assert created.status_code == 201, created.text
+        assert '"total":"321.00"' in created.text
+        assert '"immortal_total":"1.00"' in created.text
+        stored = await world.orders.get(_order_id(created))
+        assert stored is not None
+        assert stored.nickname is None
+        assert stored.message == "Felicidades!"
+
+    none_with_both = await post_order(client, str(uuid4()), immortal_tier="none", message="oi", nickname="Tia")
+    assert none_with_both.status_code == 422
+    assert '"field":"message"' in none_with_both.text
+    assert '"field":"nickname"' in none_with_both.text
+
+
+async def test_privacy_version_mismatch_never_charges_but_keeps_existing_retry_safe(
+    client: httpx.AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = await post_order(client, str(uuid4()), privacy_version="2020-01-01")
+    assert refused.status_code == 422
+    assert '"type":"urn:pokemart:error:privacy-outdated"' in refused.text
+    assert "Recarregue" in refused.text
+    assert world.gateway.charges == {}
+
+    # Pedido já cobrado na versão anterior ainda pode ser retomado pela mesma chave sem cobrar de novo.
+    key = str(uuid4())
+    created = await post_order(client, key)
+    assert created.status_code == 201
+    monkeypatch.setattr("app.application.checkout.PRIVACY_VERSION", "2099-01-01")
+    replayed = await post_order(client, key)
+    # A página recarregada preenche sozinha a versão nova: para o convidado, ainda é o mesmo envio.
+    reloaded = await post_order(client, key, privacy_version="2099-01-01")
+    for repeated in (replayed, reloaded):
+        assert repeated.status_code == 201, repeated.text
+        assert _order_id(repeated) == _order_id(created)
+    assert len(world.gateway.charges) == 1
+    stored = await world.orders.get(_order_id(created))
+    assert stored is not None
+    assert stored.privacy_version == PRIVACY_VERSION
+    fresh = await post_order(client, str(uuid4()))
+    assert fresh.status_code == 422
+    assert '"type":"urn:pokemart:error:privacy-outdated"' in fresh.text
+
+
+async def test_idempotency_covers_new_fields(client: httpx.AsyncClient, world: World) -> None:
+    key = str(uuid4())
+    body: dict[str, object] = {"immortal_tier": "common", "nickname": None}
+    created = await post_order(client, key, **body)
+    assert created.status_code == 201
+    for changed in (
+        body | {"immortal_tier": "gold"},
+        body | {"nickname": "Outro"},
+        body | {"message": "Outro recado"},
+        WITHOUT_MESSAGE,
+    ):
+        conflict = await post_order(client, key, **changed)
+        assert conflict.status_code == 409
+        assert '"type":"urn:pokemart:error:idempotency-conflict"' in conflict.text
+    assert _order_id(await post_order(client, key, **body)) == _order_id(created)
+    assert len(world.gateway.charges) == 1
+
+
+async def test_card_secrets_and_cpf_stay_out_of_the_stored_signature(client: httpx.AsyncClient, world: World) -> None:
+    """Se um deles entrasse na conta, corrigi-lo mudaria a assinatura gravada, e a repetição daria 409."""
+    key = str(uuid4())
+    payment = card_payment()
+    card: Json = {
+        "holder_name": "MARIA DA SILVA",
+        "number": VALID_CARD,
+        "expiry_month": "05",
+        "expiry_year": "2090",
+        "cvv": "123",
+    }
+    created = await post_order(client, key, payment=payment)
+    assert created.status_code == 201
+    same_order: tuple[Json, ...] = (
+        {"payment": payment | {"card": card | {"cvv": "999"}}},
+        {"payment": payment | {"card": card | {"expiry_month": "06", "expiry_year": "2091"}}},
+        {"payment": payment | {"card": card | {"holder_name": "M SILVA"}}},
+        {"payment": payment | {"card": card | {"number": "4242424200041111"}}},
+        {"payment": payment | {"billing": {"postal_code": "20040002", "address_number": "9", "phone": "21988887777"}}},
+        {
+            "payment": payment,
+            "payer": {"full_name": "Maria da Silva", "cpf": "11144477735", "email": "maria@example.com"},
+        },
+    )
+    for body in same_order:
+        repeated = await post_order(client, key, **body)
+        assert repeated.status_code == 201, repeated.text
+        assert _order_id(repeated) == _order_id(created)
+    another_card = await post_order(client, key, payment=card_payment("5555555555554444"))
+    assert another_card.status_code == 409
+    assert len(world.gateway.charges) == 1
 
 
 async def test_validation_errors_name_the_field_and_hide_the_value(client: httpx.AsyncClient) -> None:

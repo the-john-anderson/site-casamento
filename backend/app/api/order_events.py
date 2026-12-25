@@ -64,16 +64,16 @@ class OrderEventsResponse(Response):
 
     media_type: str | None = MEDIA_TYPE
 
-    def __init__(self, streams: OrderStreams, order_id: OrderId, *, client_key: str) -> None:
+    def __init__(self, streams: OrderStreams, order_id: OrderId, *, client_ip: str) -> None:
         super().__init__()
         self._streams: OrderStreams = streams
         self._order_id: OrderId = order_id
-        self._client_key: str = client_key
+        self._client_ip: str = client_ip
 
     @override
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         streams = self._streams
-        with streams.slots.hold(self._client_key) as has_slot, streams.notifier.subscribe(self._order_id) as changed:
+        with streams.slots.hold(self._client_ip) as has_slot, streams.notifier.subscribe(self._order_id) as changed:
             if has_slot:
                 events = streams.events(self._order_id, changed)
                 response = StreamingResponse(events, media_type=MEDIA_TYPE, headers=_HEADERS)

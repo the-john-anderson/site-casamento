@@ -20,7 +20,17 @@ from app.domain.errors import (
     PaymentDeclinedError,
     PaymentUnavailableError,
 )
-from app.domain.models import CardPayment, Charge, Order, PaymentCapabilities, PaymentMethod, PixCode, PlaceOrder
+from app.domain.models import (
+    CardPayment,
+    Charge,
+    Order,
+    OrderId,
+    Payer,
+    PaymentCapabilities,
+    PaymentMethod,
+    PixCode,
+    PlaceOrder,
+)
 from app.infra.json_body import encode_json
 from app.infra.payments.asaas_schemas import (
     AsaasCustomer,
@@ -89,7 +99,7 @@ class AsaasPaymentGateway:
         return self._capabilities
 
     async def create_charge(self, order: Order, command: PlaceOrder, *, client_ip: str) -> Charge:
-        customer_id = await self._create_customer(order, command)
+        customer_id = await self._create_customer(order.id, command.payer)
         payment = await self._create_payment(order, command, customer_id, client_ip)
         return await self._to_charge(order, payment)
 
@@ -102,12 +112,12 @@ class AsaasPaymentGateway:
         payment = next((payment for payment in payments.data if not payment.deleted), None)
         return None if payment is None else await self._to_charge(order, payment)
 
-    async def _create_customer(self, order: Order, command: PlaceOrder) -> str:
+    async def _create_customer(self, order_id: OrderId, payer: Payer) -> str:
         body: JsonBody = {
-            "name": order.payer_name,
-            "cpfCnpj": command.payer.cpf.get_secret_value(),
-            "email": order.payer_email,
-            "externalReference": str(order.id),
+            "name": payer.full_name,
+            "cpfCnpj": payer.cpf.get_secret_value(),
+            "email": payer.email,
+            "externalReference": str(order_id),
             "notificationDisabled": True,
         }
         try:

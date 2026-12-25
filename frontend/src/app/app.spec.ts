@@ -1,19 +1,32 @@
+import { ViewportScroller } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { MOCK_PLATFORM_LOCATION_CONFIG } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  RouteReuseStrategy,
+  withComponentInputBinding,
+} from '@angular/router';
 
 import { App } from './app';
-import { routes } from './app.routes';
+import { HomeReuse, routes } from './app.routes';
 import { provideAudio } from './core/audio/provide-audio';
 import { cents } from './core/money/money';
+import { SectionScroller } from './core/stage/section-scroller';
+import { Stage } from './core/stage/stage';
 import { MochilaStore } from './core/state/mochila.store';
 import { catalogJson, muralEntryJson, ORDER_ID, orderJson, problemJson } from './testing/fixtures';
+
+/** O que fica por baixo da tela PRESS START, fora do conteúdo da página. */
+const SHELL = ['a.skip', 'app-pills', 'app-footer', 'pm-snackbar-region'];
 
 describe('App', () => {
   let http: HttpTestingController;
 
   async function open(url: string): Promise<HTMLElement> {
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl(url);
     TestBed.tick();
@@ -36,8 +49,20 @@ describe('App', () => {
     return found;
   }
 
+  async function start(root: HTMLElement): Promise<void> {
+    byText(root, 'Clique aqui para começar').click();
+    await settle();
+  }
+
+  function covered(root: HTMLElement): boolean[] {
+    return SHELL.map((selector) => {
+      const element = root.querySelector(selector);
+      return element?.hasAttribute('hidden') === true && element.hasAttribute('inert');
+    });
+  }
+
   beforeEach(() => {
-    // O jsdom não implementa <dialog> modal.
+    // O jsdom não implementa <dialog> modal nem window.scrollTo.
     HTMLDialogElement.prototype.showModal = function (): void {
       this.open = true;
     };
@@ -45,34 +70,59 @@ describe('App', () => {
       this.open = false;
       this.dispatchEvent(new Event('close'));
     };
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    sessionStorage.clear();
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(routes, withComponentInputBinding()),
+        { provide: RouteReuseStrategy, useExisting: HomeReuse },
+        { provide: ViewportScroller, useExisting: SectionScroller },
         provideAudio(),
       ],
     });
-    http = TestBed.inject(HttpTestingController);
   });
 
-  it('abre com Press Start, com o mudo disponível e o resto inerte', async () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['/', '/lojinha', '/mural'])(
+    'em %s abre com Press Start, com todo o resto escondido e inerte',
+    async (url) => {
+      const root = await open(url);
+      expect(root.querySelector('[data-testid="press-start"]')).not.toBeNull();
+      expect(root.querySelector('[data-scroll-lock]')).not.toBeNull();
+      expect(root.querySelector('[inert] app-shop')).not.toBeNull();
+      expect(covered(root)).toEqual([true, true, true, true]);
+      await start(root);
+      expect(root.querySelector('[data-testid="press-start"]')).toBeNull();
+      expect(root.querySelector('[data-scroll-lock]')).toBeNull();
+      expect(root.querySelector('[inert]')).toBeNull();
+      expect(covered(root)).toEqual([false, false, false, false]);
+    },
+  );
+
+  it('segue a ordem História, Mural, Lojinha e rodapé', async () => {
     const root = await open('/');
-    expect(root.querySelector('[inert] app-shop')).not.toBeNull();
-    const mute = byText(root, 'Mudo');
-    expect(mute.closest('[inert]')).toBeNull();
-    mute.click();
-    byText(root, 'PRESS START').click();
-    await settle();
-    expect(mute.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('[inert]')).toBeNull();
-    expect(root.querySelector('[data-scroll-lock]')).toBeNull();
+    const parts = root.querySelectorAll('#historia, #mural, #lojinha, app-footer');
+    expect(Array.from(parts, ({ id, localName }) => id || localName)).toEqual([
+      'historia',
+      'mural',
+      'lojinha',
+      'app-footer',
+    ]);
   });
 
-  it('lista a lojinha e põe um item na Mochila, contando na barra', async () => {
+  it('em /lojinha vai para a seção depois do Start e conta o presente na pílula', async () => {
     const root = await open('/lojinha');
-    expect(root.querySelector('[data-scroll-lock]')).toBeNull();
+    document.body.append(root);
+    await start(root);
+    expect(document.activeElement?.id).toBe('shop-title');
+    expect(TestBed.inject(Stage).section()).toBe('lojinha');
     http.expectOne('/api/catalog').flush(catalogJson);
     http
       .expectOne('/api/mural')
@@ -84,8 +134,23 @@ describe('App', () => {
     await settle();
     byText(root, 'Pôr na Mochila').click();
     await settle();
-    expect(root.querySelector('.bag .sr-only')?.textContent).toBe('Mochila, 1 presente');
+    expect(root.querySelector('[data-testid="bag-pill"] .sr-only')?.textContent).toBe(
+      'Mochila, 1 presente',
+    );
     expect(TestBed.inject(MochilaStore).total()).toBe(112_000);
+  });
+
+  it('troca de seção sem recriar a página nem buscar o mural de novo', async () => {
+    const root = await open('/mural');
+    await start(root);
+    http.expectOne('/api/mural').flush({ hall_of_fame: [], entries: [], next_before: null });
+    const home = root.querySelector('app-home');
+    byText(root, 'Lojinha').click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/#lojinha');
+    expect(document.title).toContain('John & Laila');
+    expect(root.querySelector('app-home')).toBe(home);
+    http.expectNone('/api/mural');
   });
 
   it('mostra o erro da lojinha e do mural', async () => {
@@ -103,6 +168,7 @@ describe('App', () => {
     http.expectOne('/api/catalog').flush(catalogJson);
     await settle();
     expect(root.textContent).toContain('R$\u00a014,00');
+    expect(root.querySelector('[data-testid="site-footer"]')).not.toBeNull();
     byText(root, 'Tirar da Mochila').click();
     await settle();
     expect(root.textContent).toContain('Só tem vento');
@@ -125,8 +191,38 @@ describe('App', () => {
   it('tem página para rota desconhecida e pulo para o conteúdo', async () => {
     const root = await open('/mato-alto');
     expect(root.textContent).toContain('Esta rota não está no mapa');
+    expect(root.querySelector('[data-testid="site-footer"]')).not.toBeNull();
     document.body.append(root);
     byText(root, 'Pular para o conteúdo').click();
     expect(document.activeElement?.id).toBe('conteudo');
+  });
+
+  it('não perde o foco quando a pílula clicada some com a troca de página', async () => {
+    const root = await open('/');
+    document.body.append(root);
+    await start(root);
+    const bag = byText(root, 'Mochila');
+    bag.focus();
+    bag.click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(TestBed.inject(Router).url).toBe('/mochila');
+      expect(bag.isConnected).toBe(false);
+    });
+    expect(document.activeElement?.id).toBe('conteudo');
+  });
+
+  it.each([
+    ['/termos', 'page'],
+    ['/mochila', 'bag'],
+    ['/mural?de=convite', 'home'],
+  ])('desenha as pílulas de %s já no primeiro render, sem piscar', (url, place) => {
+    TestBed.overrideProvider(MOCK_PLATFORM_LOCATION_CONFIG, {
+      useValue: { startUrl: `http://localhost${url}` },
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const pills = (fixture.nativeElement as HTMLElement).querySelector('app-pills');
+    expect(pills?.getAttribute('data-place')).toBe(place);
   });
 });

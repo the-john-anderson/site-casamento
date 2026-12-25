@@ -3,107 +3,136 @@
     @if (current.status === 'paid') {
       <app-level-up [order]="current" [fresh]="fresh()" />
     } @else if (current.status === 'pending') {
-      <h1 id="order-title" #title tabindex="-1" class="text-headline">
-        {{ current.method === 'pix' ? 'Falta só o Pix' : 'Conversando com o seu banco' }}
-      </h1>
+      <div class="payment-surface sheet" data-testid="order-pending">
+        <header>
+          <h1 id="order-title" #title tabindex="-1">
+            {{
+              current.method === 'pix'
+                ? 'Aguardando pagamento via Pix'
+                : 'Processando pagamento no cartão'
+            }}
+          </h1>
+          <p class="secure">
+            <app-pay-icon name="lock" />
+            <span>Processado via Asaas • Atualização automática</span>
+          </p>
+        </header>
 
-      <div class="hp">
-        <p role="status">
-          {{
-            current.method === 'pix'
-              ? 'Esperando o Pix cair...'
-              : 'Esperando o banco confirmar o cartão...'
-          }}
-        </p>
-        <pm-progress label="Esperando o pagamento" />
-        @if (error(); as problem) {
-          <p class="trouble">{{ problem.message }} Seguimos tentando sozinhos.</p>
+        <div class="progress">
+          <div class="track" role="progressbar" aria-label="Aguardando a confirmação"></div>
+          <p role="status" [class.trouble]="error()">
+            {{
+              error()
+                ? 'Não foi possível consultar o pagamento agora. Tentaremos novamente em instantes.'
+                : current.method === 'pix'
+                  ? 'Aguardando a confirmação do Pix pelo banco.'
+                  : 'Aguardando a confirmação da operadora do cartão.'
+            }}
+          </p>
+        </div>
+
+        @if (current.pix; as pix) {
+          <app-pix-payment [pix]="pix" [total]="current.total" />
+        } @else if (current.method === 'pix') {
+          <div class="no-code" role="status">
+            @if (codeIsLate()) {
+              <p>
+                O código Pix está demorando mais do que o normal. Sem o código não é possível pagar
+                este pedido, então nada foi cobrado. Aguarde nesta página ou volte à Mochila para
+                gerar um novo código.
+              </p>
+              <button pmButton type="button" variant="outlined" (click)="startOver()">
+                Voltar à Mochila
+              </button>
+            } @else {
+              <p>O código Pix está sendo gerado e aparecerá aqui em instantes.</p>
+            }
+          </div>
+        } @else {
+          <p>
+            A confirmação costuma levar alguns segundos e pode chegar a alguns minutos. Mantenha
+            esta página aberta: ela mostra o resultado automaticamente. Não é necessário realizar um
+            novo pagamento.
+          </p>
         }
-      </div>
 
-      @if (current.pix; as pix) {
-        <app-pix-payment [pix]="pix" [total]="current.total" />
-      } @else if (current.method === 'pix') {
-        <div class="no-code" role="status">
-          @if (codeIsLate()) {
-            <p class="text-body-lg">
-              O QR Code está demorando mais que o normal. Sem ele ninguém consegue pagar este
-              pedido, então nada foi cobrado. Dá para esperar aqui ou voltar à Mochila e gerar outro
-              Pix.
-            </p>
-            <button pmButton type="button" variant="tonal" (click)="startOver()">
-              Voltar à Mochila
+        @if (catalog.sandbox()) {
+          <div class="sandbox">
+            <p>Ambiente de teste: nenhuma cobrança real é feita.</p>
+            <button
+              pmButton
+              type="button"
+              variant="outlined"
+              [loading]="simulating()"
+              (click)="simulate(current.id)"
+            >
+              Simular pagamento
             </button>
-          } @else {
-            <p class="text-body-lg">
-              O QR Code ainda está sendo desenhado pixel por pixel. Ele aparece aqui em instantes.
-            </p>
-          }
-        </div>
-      } @else {
-        <p class="text-body-lg">
-          Costuma levar segundos, às vezes alguns minutos. Pode deixar esta tela aberta: ela avisa
-          sozinha. Não precisa pagar de novo.
-        </p>
-      }
+            @if (simulateFailed()) {
+              <p role="alert">Não foi possível simular o pagamento. Tente novamente.</p>
+            }
+          </div>
+        }
 
-      @if (catalog.sandbox()) {
-        <div class="sandbox">
-          <p>Ambiente de teste: nenhum dinheiro de verdade passa por aqui.</p>
-          <button
-            pmButton
-            type="button"
-            variant="tonal"
-            [loading]="simulating()"
-            (click)="simulate(current.id)"
-          >
-            Simular pagamento
-          </button>
-          @if (simulateError(); as message) {
-            <p role="alert">{{ message }}</p>
-          }
-        </div>
-      }
-
-      <details>
-        <summary>Ver o pedido ({{ current.total | brl }})</summary>
-        <ul>
-          @for (line of current.lines; track line.item_id) {
-            <li>
-              <span>{{ line.name }}</span><span>{{ line.amount | brl }}</span>
-            </li>
-          }
-          @if (current.immortal_total > 0) {
-            <li>
-              <span>Recado imortal</span><span>{{ current.immortal_total | brl }}</span>
-            </li>
-          }
-        </ul>
-      </details>
+        <details>
+          <summary>Detalhes do pedido ({{ current.total | brl }})</summary>
+          <dl>
+            @for (line of current.lines; track line.item_id) {
+              <div>
+                <dt>{{ line.name }}</dt>
+                <dd>{{ line.amount | brl }}</dd>
+              </div>
+            }
+            @if (current.immortal_tier !== 'none') {
+              <div>
+                <dt>{{ tierName(current.immortal_tier) }}</dt>
+                <dd>{{ current.immortal_total | brl }}</dd>
+              </div>
+            }
+          </dl>
+        </details>
+      </div>
     }
   }
 
   @if (ending(); as end) {
-    <pm-pixel-frame class="ending">
-      <pm-icon [name]="end.icon" />
-      <h1 id="order-title" #title tabindex="-1" class="text-headline">{{ end.title }}</h1>
-      <p class="text-body-lg" role="status">{{ end.text }}</p>
+    <div class="payment-surface sheet ending" data-testid="order-ending">
+      <app-pay-icon [name]="end.icon" />
+      <h1 id="order-title" #title tabindex="-1">{{ end.title }}</h1>
+      <p role="status">{{ end.text }}</p>
       @if (end.retry) {
         <a pmButton size="lg" routerLink="/mochila">Voltar à Mochila</a>
       } @else {
-        <a pmButton size="lg" routerLink="/" fragment="lojinha">Ir para a lojinha</a>
+        <a pmButton size="lg" variant="outlined" routerLink="/" fragment="lojinha"
+          >Voltar à lojinha</a
+        >
       }
-    </pm-pixel-frame>
+    </div>
   } @else if (!order()) {
-    <h1 id="order-title" class="text-headline">Seu pedido</h1>
-    @if (closed()) {
-      <p class="text-body-lg" role="alert">{{ error()?.message }}</p>
-      <button pmButton type="button" variant="tonal" (click)="retry()">Tentar de novo</button>
-    } @else {
-      <pm-progress label="Buscando o pedido" />
-      @if (error(); as problem) {
-        <p class="trouble" role="status">{{ problem.message }} Seguimos tentando sozinhos.</p>
+    <div class="payment-surface sheet" data-testid="order-loading">
+      <h1 id="order-title">Acompanhamento do pedido</h1>
+      @if (closed()) {
+        <div class="no-code">
+          <p role="alert">
+            Não foi possível carregar o pedido. Se você já pagou, não pague novamente: o recibo é
+            enviado por e-mail quando o pagamento é confirmado.
+          </p>
+          <button pmButton type="button" variant="outlined" (click)="retry()">
+            Tentar novamente
+          </button>
+        </div>
+      } @else {
+        <div class="progress">
+          <div class="track" role="progressbar" aria-label="Consultando o pedido"></div>
+          <p role="status" [class.trouble]="error()">
+            {{
+              error()
+                ? 'Não foi possível consultar o pedido agora. Tentaremos novamente em instantes.'
+                : 'Consultando o pedido.'
+            }}
+          </p>
+        </div>
       }
-    }
+    </div>
   }
 </section>

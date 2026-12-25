@@ -133,6 +133,89 @@ async def test_the_order_limit_promises_nothing_while_the_charge_is_running(
     assert ["not_charged" in problem for problem in seen] == [False]
 
 
+async def test_an_outdated_acceptance_is_refused_with_certainty(
+    buyer: httpx.AsyncClient, gateway: ScriptedGateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sem a certeza, a tela prenderia a chave, e o corpo com a versão nova cairia em um 409."""
+    never_sent = await submit(buyer, privacy_version="2020-01-01")
+    assert assert_problem(never_sent, 422, "privacy-outdated")["not_charged"] is True
+    assert gateway.attempts == []
+
+    async def offline(_order: Order) -> None:
+        raise PaymentUnavailableError
+
+    gateway.before_charge = offline
+    key = str(uuid4())
+    _ = assert_problem(await submit(buyer, key=key), 503, "payment-unavailable")
+    monkeypatch.setattr("app.application.checkout.PRIVACY_VERSION", "2099-01-01")
+    assert assert_problem(await submit(buyer, key=key), 422, "privacy-outdated")["not_charged"] is True
+    assert len(gateway.attempts) == 1
+
+
+async def test_only_the_total_shown_on_the_page_is_charged(buyer: httpx.AsyncClient, gateway: ScriptedGateway) -> None:
+    """Presente de R$ 320,00 com recado de R$ 1,00. A página aberta antes de o preço mudar mostrava outro valor."""
+    for wrong in ("320.00", "320.99", "321.01", "0.00"):
+        refused = assert_problem(await submit(buyer, expected_total=wrong), 422, "total-changed")
+        assert refused["not_charged"] is True
+        assert "Recarregue" in str(refused["detail"])
+    assert gateway.attempts == []
+    assert as_object(await submit(buyer, expected_total="321.00"))["total"] == "321.00"
+    for malformed in ("321", "321,00", 321.0, "-321.00"):
+        _ = assert_problem(await submit(buyer, expected_total=malformed), 422, "validation")
+
+
+async def test_an_order_that_may_be_charged_comes_back_whatever_the_page_shows(
+    buyer: httpx.AsyncClient, gateway: ScriptedGateway
+) -> None:
+    key = str(uuid4())
+    first = order_id_of(await submit(buyer, key=key, expected_total="321.00"))
+    assert order_id_of(await submit(buyer, key=key, expected_total="999.00")) == first
+    assert len(gateway.attempts) == 1
+
+
+async def test_a_new_try_of_an_uncharged_order_never_charges_the_old_price(
+    buyer: httpx.AsyncClient, gateway: ScriptedGateway, shop: World
+) -> None:
+    async def offline(_order: Order) -> None:
+        raise PaymentUnavailableError
+
+    gateway.before_charge = offline
+    key = str(uuid4())
+    _ = assert_problem(await submit(buyer, key=key), 503, "payment-unavailable")
+    gateway.before_charge = None
+    # O pedido guardado ficou com o preço de antes: a tela recarregada mostra o novo.
+    async with shop.database.transaction() as connection:
+        _ = await connection.execute("UPDATE orders SET immortal_cents = 5000")
+    assert assert_problem(await submit(buyer, key=key, expected_total="321.00"), 422, "total-changed")["not_charged"]
+    assert len(gateway.attempts) == 1
+
+
+@pytest.mark.parametrize("failure", [None, PaymentAmbiguousError(), PaymentUnavailableError(charge_possible=True)])
+async def test_a_possible_charge_is_shown_even_with_an_outdated_acceptance(
+    buyer: httpx.AsyncClient,
+    shop: World,
+    gateway: ScriptedGateway,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: Exception | None,
+) -> None:
+    """Recusar aqui levaria o convidado a recarregar, começar outro pedido e pagar duas vezes."""
+
+    async def fail(_order: Order) -> None:
+        if failure is not None:
+            raise failure
+
+    gateway.before_charge = fail
+    key = str(uuid4())
+    _ = await submit(buyer, key=key)
+    monkeypatch.setattr("app.application.checkout.PRIVACY_VERSION", "2099-01-01")
+    repeated = await submit(buyer, key=key)
+    assert repeated.status_code == 201, repeated.text
+    order = await shop.orders.get_by_key(UUID(key))
+    assert order is not None
+    assert order_id_of(repeated) == order.id
+    assert len(gateway.attempts) == 1
+
+
 async def test_a_webhook_beats_what_the_gateway_answered(shop: World, buyer: httpx.AsyncClient) -> None:
     key = str(uuid4())
     refused = await submit(buyer, key=key, payment=card_payment(DECLINED_CARD))

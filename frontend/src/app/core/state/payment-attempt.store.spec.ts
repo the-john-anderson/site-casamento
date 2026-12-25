@@ -8,9 +8,11 @@ const OTHER_KEY = '11111111-2222-4333-8444-555555555555';
 
 function request(cpf: string): OrderRequest {
   return {
-    nickname: 'Tia do Pavê',
+    immortal_tier: 'common',
     message: 'Felicidades!',
-    immortal_tier: 'none',
+    nickname: 'Tia do Pavê',
+    privacy_version: '2026-12-24',
+    expected_total: cents(32_000),
     lines: [{ item_id: 'sofa-soneca', amount: cents(32_000) }],
     payer: { full_name: 'Fulana de Tal', cpf, email: 'fulana@example.com' },
     payment: { method: 'pix' },
