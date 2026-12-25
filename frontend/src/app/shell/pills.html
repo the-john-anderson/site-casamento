@@ -1,0 +1,53 @@
+<ng-template #sound>
+  <section class="pill audio" aria-label="Som">
+    <button type="button" class="mute" [attr.aria-pressed]="audio.muted()" (click)="toggleMute()">
+      <pm-icon [name]="audio.muted() ? 'mute' : 'sound'" /><span class="sr-only">Mudo</span>
+    </button>
+    <button
+      type="button"
+      class="music"
+      [attr.aria-pressed]="musicOn()"
+      [disabled]="audio.muted()"
+      (click)="toggleMusic()"
+    >
+      <pm-icon [name]="musicOn() ? 'music' : 'music-off'" /><span class="sr-only">Música</span>
+    </button>
+  </section>
+</ng-template>
+
+@if (place() === 'home') {
+  <ng-container [ngTemplateOutlet]="sound" />
+}
+<nav aria-label="Navegação principal">
+  @if (place() === 'home') {
+    <div class="pill dock">
+      <span class="thumb" [class.shown]="activeIndex() >= 0" [style.--index]="activeIndex()"></span>
+      @for (section of sections; track section.id) {
+        <a
+          [href]="'/#' + section.id"
+          [attr.aria-current]="section.id === active() ? 'true' : null"
+          (click)="goTo($event, section.id)"
+          >{{ section.label }}</a
+        >
+      }
+    </div>
+  } @else {
+    <a class="pill back" routerLink="/" [fragment]="lastSection()" (click)="audio.play('click')">
+      <pm-icon name="arrow-left" /><span>Voltar<span class="wide"> ao site</span></span>
+    </a>
+  }
+  @if (place() !== 'bag') {
+    <a class="pill bag" routerLink="/mochila" data-testid="bag-pill" (click)="audio.play('click')">
+      <pm-icon name="bag" />
+      <span class="bag-text" aria-hidden="true">Mochila</span>
+      @if (!mochila.isEmpty()) {
+        <span class="dot" aria-hidden="true">·</span>
+        <span #badge class="badge" aria-hidden="true">{{ mochila.count() }}</span>
+      }
+      <span class="sr-only">{{ bagLabel() }}</span>
+    </a>
+  }
+</nav>
+@if (place() !== 'home') {
+  <ng-container [ngTemplateOutlet]="sound" />
+}

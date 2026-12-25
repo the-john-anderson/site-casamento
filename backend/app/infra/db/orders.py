@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
 from app.domain.models import (
@@ -30,7 +30,13 @@ if TYPE_CHECKING:
     from app.infra.db.database import Database
 
 
+# Abas e navegadores em que um convidado repetiria o mesmo envio, com folga.
+_MAX_TOKENS: Final = 10
+
+
 class SqliteOrderRepository:
+    """Quem tira o pedido da espera apaga o código Pix: são alguns kB que não servem para mais nada."""
+
     def __init__(self, database: Database) -> None:
         self._database: Database = database
 
@@ -90,12 +96,18 @@ class SqliteOrderRepository:
             return cursor.rowcount == 1
 
     async def save_charge(self, order_id: OrderId, charge: Charge) -> None:
-        """Não mexe no status: o webhook pode ter chegado antes desta resposta."""
+        """Não mexe no status: o webhook pode ter chegado antes desta resposta.
+
+        Se o pedido foi pago ou anonimizado nesse meio-tempo, guarda só os identificadores, que servem à conciliação.
+        """
         async with self._database.transaction() as connection:
             _ = await connection.execute(
                 "UPDATE orders SET charge_state = 'created', gateway_payment_id = :payment_id, "
-                "gateway_installment_id = :installment_id, pix_qr_code = :qr_code, pix_copy_paste = :copy_paste, "
-                "pix_expires_at = :expires_at WHERE id = :id",
+                "gateway_installment_id = :installment_id, "
+                "pix_qr_code = CASE WHEN status = 'pending' AND anonymized_at IS NULL THEN :qr_code END, "
+                "pix_copy_paste = CASE WHEN status = 'pending' AND anonymized_at IS NULL THEN :copy_paste END, "
+                "pix_expires_at = CASE WHEN status = 'pending' AND anonymized_at IS NULL THEN :expires_at END "
+                "WHERE id = :id",
                 {
                     "id": str(order_id),
                     "payment_id": charge.payment_id,
@@ -116,7 +128,8 @@ class SqliteOrderRepository:
         async with self._database.transaction() as connection:
             _ = await connection.execute(
                 "UPDATE orders SET charge_state = 'not_charged', "
-                "status = CASE status WHEN 'pending' THEN 'declined' ELSE status END WHERE id = :id",
+                "status = CASE status WHEN 'pending' THEN 'declined' ELSE status END, "
+                "pix_qr_code = NULL, pix_copy_paste = NULL, pix_expires_at = NULL WHERE id = :id",
                 {"id": str(order_id)},
             )
 
@@ -133,10 +146,20 @@ class SqliteOrderRepository:
             for row in rows
         )
 
+    async def delete_unpaid(self, *, created_before: datetime, limit: int) -> int:
+        async with self._database.transaction() as connection:
+            cursor = await connection.execute(
+                "DELETE FROM orders WHERE id IN (SELECT id FROM orders WHERE status IN ('declined', 'expired') "
+                "AND paid_at IS NULL AND created_at < :before ORDER BY created_at LIMIT :n)",
+                {"before": timestamp(created_before), "n": limit},
+            )
+            return cursor.rowcount
+
     async def expire_unconfirmed(self, order_id: OrderId, *, attempted_before: datetime) -> bool:
         async with self._database.transaction() as connection:
             cursor = await connection.execute(
-                "UPDATE orders SET status = 'expired' "
+                "UPDATE orders SET status = 'expired', "
+                "pix_qr_code = NULL, pix_copy_paste = NULL, pix_expires_at = NULL "
                 "WHERE id = :id AND status = 'pending' AND charge_state <> 'created' "
                 "AND coalesce(charge_attempted_at, created_at) < :before",
                 {"id": str(order_id), "before": timestamp(attempted_before)},
@@ -179,7 +202,8 @@ class SqlitePaymentEventTransaction:
 
     async def set_status(self, order_id: OrderId, status: OrderStatus, *, paid_at: datetime | None) -> None:
         _ = await self._connection.execute(
-            "UPDATE orders SET status = :status, paid_at = coalesce(:paid_at, paid_at) WHERE id = :id",
+            "UPDATE orders SET status = :status, paid_at = coalesce(:paid_at, paid_at), "
+            "pix_qr_code = NULL, pix_copy_paste = NULL, pix_expires_at = NULL WHERE id = :id",
             {"id": str(order_id), "status": status.value, "paid_at": timestamp(paid_at) if paid_at else None},
         )
 
@@ -205,9 +229,10 @@ async def _insert_order(connection: aiosqlite.Connection, new_order: NewOrder) -
     order = new_order.order
     _ = await connection.execute(
         "INSERT INTO orders (id, status, charge_state, nickname, message, immortal_tier, gifts_cents, immortal_cents, "
-        "method, installments, payer_name, payer_email, idempotency_key, fingerprint, created_at) VALUES "
-        "(:id, :status, :charge_state, :nickname, :message, :immortal_tier, :gifts_cents, :immortal_cents, "
-        ":method, :installments, :payer_name, :payer_email, :idempotency_key, :fingerprint, :created_at)",
+        "method, installments, payer_name, payer_email, idempotency_key, fingerprint, created_at, privacy_version, "
+        "privacy_accepted_at) VALUES (:id, :status, :charge_state, :nickname, :message, :immortal_tier, :gifts_cents, "
+        ":immortal_cents, :method, :installments, :payer_name, :payer_email, :idempotency_key, :fingerprint, "
+        ":created_at, :privacy_version, :privacy_accepted_at)",
         {
             "id": str(order.id),
             "status": order.status.value,
@@ -224,6 +249,8 @@ async def _insert_order(connection: aiosqlite.Connection, new_order: NewOrder) -
             "idempotency_key": str(new_order.idempotency_key),
             "fingerprint": new_order.fingerprint,
             "created_at": timestamp(order.created_at),
+            "privacy_version": order.privacy_version,
+            "privacy_accepted_at": timestamp(order.privacy_accepted_at) if order.privacy_accepted_at else None,
         },
     )
     _ = await connection.executemany(
@@ -237,7 +264,18 @@ async def _insert_order(connection: aiosqlite.Connection, new_order: NewOrder) -
 
 
 async def _insert_token(connection: aiosqlite.Connection, order_id: OrderId, token_hash: str) -> None:
+    """Um pedido anonimizado não volta a ter credencial de acompanhamento.
+
+    Cada repetição do envio cria uma, e toda consulta ao pedido lê todas: só as mais novas ficam.
+    """
     _ = await connection.execute(
-        "INSERT INTO order_tokens (token_hash, order_id, created_at) VALUES (:hash, :order_id, :at)",
+        "INSERT INTO order_tokens (token_hash, order_id, created_at) "
+        "SELECT :hash, id, :at FROM orders WHERE id = :order_id AND anonymized_at IS NULL",
         {"hash": token_hash, "order_id": str(order_id), "at": timestamp(datetime.now(UTC))},
+    )
+    _ = await connection.execute(
+        "DELETE FROM order_tokens WHERE order_id = :order_id AND token_hash <> :hash AND token_hash NOT IN ("
+        "SELECT token_hash FROM order_tokens WHERE order_id = :order_id AND token_hash <> :hash "
+        "ORDER BY created_at DESC LIMIT :others)",
+        {"hash": token_hash, "order_id": str(order_id), "others": _MAX_TOKENS - 1},
     )

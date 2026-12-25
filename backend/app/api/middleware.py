@@ -16,7 +16,6 @@ from app.infra.request_context import (
     set_request_context,
     trace_id_from,
 )
-from app.infra.security.client_ip import rate_limit_key
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -27,8 +26,9 @@ if TYPE_CHECKING:
 
 _MAX_LENGTH_DIGITS: Final = 18
 _ORDERS_PATH: Final = "/api/orders"
-# O webhook tem token próprio e não pode perder eventos; os outros dois são do orquestrador.
-_UNLIMITED_PATHS: Final = frozenset({"/api/webhooks/asaas", "/api/health", "/api/ready"})
+# O webhook tem token próprio e não pode perder eventos: quem o inunda sem o token para no limite do nginx. O outro
+# não faz nada além de responder. Já o /api/ready consulta o banco, então conta como qualquer rota.
+_UNLIMITED_PATHS: Final = frozenset({"/api/webhooks/asaas", "/api/health"})
 
 
 class RequestContextMiddleware:
@@ -109,13 +109,12 @@ class RateLimitMiddleware:
         context = current_request_context()
         if context is None or context.path in _UNLIMITED_PATHS:
             return None
-        key = rate_limit_key(context.client_ip)
-        if (wait := self._limits.requests.hit(key)) is not None:
+        if (wait := self._limits.requests.hit(context.client_ip)) is not None:
             # Aqui não se consulta o banco: este limite existe para que uma enxurrada custe quase nada.
             return RateLimitedError(retry_after=wait)
         if scope["method"] != "POST" or context.path != _ORDERS_PATH:
             return None
-        if (wait := self._limits.orders.hit(key)) is None:
+        if (wait := self._limits.orders.hit(context.client_ip)) is None:
             return None
         return RateLimitedError(retry_after=wait, not_charged=await self._was_not_charged(scope))
 

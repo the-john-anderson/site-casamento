@@ -27,15 +27,15 @@ repositório estão em `../AGENTS.md` e o contrato da API em `../docs/API_CONTRA
 
 `/`, `/lojinha` e `/mural` são pré-renderizados (`index.html` em cada pasta). As outras rotas (`/mochila`,
 `/pedido/:id`, `/admin` e desconhecidas) usam `index.csr.html`. No nginx:
-`try_files $uri $uri/index.html /index.csr.html`. Não há script inline; a CSP só precisa de `'unsafe-inline'`
-em `style-src`.
+`try_files $uri $uri/index.html /index.csr.html`. O único script inline é o de `src/index.html`, que evita piscar a
+tela PRESS START ao recarregar; `nginx/csp.mjs` o libera pelo hash. `'unsafe-inline'` só existe em `style-src`.
 
 ## Organização
 
 - `src/styles/`: tokens (cor, forma, elevação, movimento), tema do Tailwind e utilitários pixel art.
 - `src/app/core/`: dinheiro em centavos, cliente da API, acompanhamento de pedido, stores e áudio.
 - `src/app/shared/`: componentes `pm-*` e diretivas de movimento. Importe de `shared/index.ts`.
-- `src/app/shell/`: barra superior. `src/app/features/`: uma pasta por funcionalidade.
+- `src/app/shell/`: pílulas flutuantes e rodapé. `src/app/features/`: uma pasta por funcionalidade.
 
 CPF, nome completo, e-mail e cartão nunca entram em store, `localStorage` ou log: vão do formulário direto para
 `ApiClient.createOrder`.

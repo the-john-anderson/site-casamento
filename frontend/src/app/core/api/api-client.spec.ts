@@ -18,9 +18,11 @@ import { ApiError } from './api-error';
 import { catalogDecoder, type OrderRequest } from './models';
 
 const orderRequest: OrderRequest = {
-  nickname: 'Tia do Pavê',
-  message: null,
   immortal_tier: 'none',
+  message: null,
+  nickname: null,
+  privacy_version: '2026-12-24',
+  expected_total: cents(32_000),
   lines: [{ item_id: 'sofa-soneca', amount: cents(32_000) }],
   payer: { full_name: 'Fulana de Tal', cpf: '00000000000', email: 'fulana@example.com' },
   payment: { method: 'pix' },
@@ -88,6 +90,7 @@ describe('ApiClient', () => {
     expect(pending.request.headers.get('Idempotency-Key')).toBe('chave-1');
     expect(pending.request.body).toEqual({
       ...orderRequest,
+      expected_total: '320.00',
       lines: [{ item_id: 'sofa-soneca', amount: '320.00' }],
     });
     pending.flush(orderJson, { status: 201, statusText: 'Created' });
@@ -191,6 +194,9 @@ describe('ApiClient', () => {
           lines: [{ item_id: 'kit-ifood', name: 'Kit', amount: '10.00', percent: '25.00' }],
           created_at: '2027-01-01T00:00:00Z',
           paid_at: '2027-01-01T00:01:00Z',
+          privacy_version: null,
+          privacy_accepted_at: null,
+          anonymized_at: null,
         },
       ],
       next_before: null,

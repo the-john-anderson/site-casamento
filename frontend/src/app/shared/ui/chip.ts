@@ -59,7 +59,7 @@ export class Chip {
     const audio = inject(AudioService);
     afterNextRender(() => {
       element.addEventListener('click', () => {
-        audio.playClick();
+        audio.play('click');
       });
     });
   }

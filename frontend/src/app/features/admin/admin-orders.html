@@ -13,6 +13,7 @@
       </button>
     }
   </div>
+  <p class="sr-only" role="status">{{ announcement() }}</p>
 
   @if (orders.items().length > 0) {
     <!-- Papéis explícitos: no celular o CSS troca o display e a tabela perderia a semântica. -->
@@ -29,11 +30,14 @@
       </thead>
       @for (order of orders.items(); track order.id) {
         @let open = expanded().has(order.id);
-        <tbody role="rowgroup">
+        @let anonymized = order.anonymized_at !== null;
+        <tbody role="rowgroup" [attr.data-order]="order.id">
           <tr role="row" class="summary">
             <th role="rowheader" scope="row">
-              <span class="nickname" dir="auto">{{ order.nickname }}</span>
-              <span class="soft" dir="auto">{{ order.payer_name }}</span>
+              <span class="nickname" [class.erased]="anonymized" dir="auto">{{
+                who(order).name
+              }}</span>
+              <span class="soft" dir="auto">{{ who(order).detail }}</span>
             </th>
             <td role="cell" data-label="Quando">{{ order.created_at | fullDate: 'short' }}</td>
             <td role="cell" data-label="Situação">
@@ -53,7 +57,7 @@
                 (click)="toggle(order.id)"
               >
                 {{ open ? 'Fechar' : 'Detalhes' }}
-                <span class="sr-only"> do pedido de {{ order.nickname }}</span>
+                <span class="sr-only"> do {{ reference(order) }}</span>
               </button>
             </td>
           </tr>
@@ -72,21 +76,96 @@
                   }
                 </ul>
                 <dl>
-                  <div>
-                    <dt>E-mail</dt>
-                    <dd>{{ order.payer_email }}</dd>
-                  </div>
+                  @if (anonymized) {
+                    <div class="wide">
+                      <dt>Dados pessoais</dt>
+                      <dd data-testid="anonymized-at">
+                        Apagados em {{ order.anonymized_at ?? '' | fullDate: 'short' }}. Nome,
+                        e-mail, apelido e recado não podem ser recuperados.
+                      </dd>
+                    </div>
+                  } @else {
+                    <div>
+                      <dt>E-mail</dt>
+                      <dd>{{ order.payer_email }}</dd>
+                    </div>
+                  }
                   <div>
                     <dt>Pago em</dt>
                     <dd>
                       {{ order.paid_at ? (order.paid_at | fullDate: 'short') : 'Ainda não' }}
                     </dd>
                   </div>
-                  <div class="wide">
-                    <dt>{{ tierLabels[order.immortal_tier] }}</dt>
-                    <dd class="message" dir="auto">{{ order.message ?? 'Sem recado' }}</dd>
+                  <div>
+                    <dt>Aceite dos Termos e da Política</dt>
+                    <dd data-testid="privacy-acceptance">
+                      @if (order.privacy_accepted_at; as acceptedAt) {
+                        Versão {{ order.privacy_version }}, em {{ acceptedAt | fullDate: 'short' }}
+                      } @else {
+                        Pedido anterior ao registro do aceite
+                      }
+                    </dd>
                   </div>
+                  <div>
+                    <dt>Código do pedido</dt>
+                    <dd>{{ order.id }}</dd>
+                  </div>
+                  @if (!anonymized) {
+                    <div class="wide">
+                      <dt>{{ tierLabels[order.immortal_tier] }}</dt>
+                      <dd class="message" dir="auto">{{ order.message ?? 'Sem recado' }}</dd>
+                    </div>
+                  }
                 </dl>
+
+                @if (!anonymized) {
+                  <div class="erase">
+                    <p>
+                      @if (order.status === 'pending') {
+                        Este pedido ainda espera pagamento. Os dados pessoais só podem ser apagados
+                        depois que ele for pago, recusado ou vencer.
+                      } @else {
+                        Para quando o convidado pedir que os dados dele sejam apagados. Não estorna
+                        o presente.
+                      }
+                    </p>
+                    <button
+                      pmButton
+                      type="button"
+                      variant="outlined"
+                      data-testid="anonymize-order"
+                      [loading]="erasing().has(order.id)"
+                      (click)="askToErase(order)"
+                    >
+                      <pm-icon name="trash" /> Apagar dados pessoais
+                      <span class="sr-only"> do {{ reference(order) }}</span>
+                    </button>
+                  </div>
+
+                  @if (failure(); as failure) {
+                    @if (failure.id === order.id) {
+                      <div class="failure" role="alert" data-testid="anonymize-error">
+                        @if (failure.error.kind === 'order-pending') {
+                          <p>
+                            Nada foi apagado: este pedido ainda espera pagamento. Tente de novo
+                            quando ele for pago, recusado ou vencer.
+                          </p>
+                        } @else {
+                          <p>
+                            A exclusão não foi confirmada. {{ failure.error.message }} Tentar de
+                            novo é seguro.
+                          </p>
+                          @if (needsLogin(failure.error)) {
+                            <p><a href="/admin">Recarregar e entrar de novo</a></p>
+                          }
+                          @if (failure.error.requestId; as requestId) {
+                            <p class="soft">Código para o suporte: {{ requestId }}</p>
+                          }
+                        }
+                      </div>
+                    }
+                  }
+                }
               </td>
             </tr>
           }
@@ -94,9 +173,9 @@
       }
     </table>
   } @else if (orders.loaded()) {
-    <p class="mt-4">Nenhuma contribuição ainda. Hora de mandar o link no grupo da família.</p>
+    <p class="mt-4">Nenhuma contribuição registrada ainda.</p>
   } @else if (!orders.error()) {
-    <p class="mt-4" role="status">Abrindo o livro-caixa...</p>
+    <p class="mt-4" role="status">Carregando contribuições...</p>
   }
 
   @if (orders.error(); as error) {
@@ -115,3 +194,45 @@
     </p>
   }
 </section>
+
+<pm-dialog heading="Apagar os dados pessoais?" [(open)]="confirming">
+  @if (candidate(); as order) {
+    <div class="warning">
+      <p>
+        <strong dir="auto">{{ who(order).name }}</strong>, {{ order.total | brl }},
+        {{ order.created_at | fullDate: 'short' }}.
+        <strong>Não tem volta.</strong>
+      </p>
+      <h3>Será apagado do site</h3>
+      <ul>
+        <li>Nome completo e e-mail</li>
+        <li>Apelido e recado, que também sai do mural</li>
+        <li>Código Pix, acesso do convidado à página do pedido e e-mails por enviar</li>
+      </ul>
+      <h3>Continua no site, sem o nome</h3>
+      <ul>
+        <li>Presentes, valores, forma de pagamento e datas</li>
+        <li>Registro do aceite dos Termos e código da cobrança no Asaas</li>
+      </ul>
+      <h3>Este botão não alcança</h3>
+      <ul>
+        <li>Os registros que o Asaas guarda por lei</li>
+        <li>As cópias de segurança no servidor, que somem sozinhas em {{ backupDays }} dias</li>
+        <li>Os avisos na caixa de e-mail de vocês: apaguem o deste pedido</li>
+      </ul>
+    </div>
+  }
+  <button pmDialogActions pmButton type="button" variant="outlined" (click)="confirming.set(false)">
+    Cancelar
+  </button>
+  <button
+    pmDialogActions
+    pmButton
+    type="button"
+    variant="danger"
+    data-testid="confirm-anonymize"
+    (click)="confirmErase()"
+  >
+    Apagar de vez
+  </button>
+</pm-dialog>

@@ -4,26 +4,16 @@
 
 .hall {
   position: relative;
-  padding-block: 4.5rem 13rem;
+  padding-block: calc(var(--pm-pills-top) + 1.75rem) 9rem;
   overflow: hidden;
-  /* O pôr do sol tem altura fixa no pé da seção: os textos ficam sempre no céu escuro. */
-  background: linear-gradient(
-    to top,
-    var(--pm-sky-4) 0 28px,
-    color-mix(in oklab, var(--pm-sky-3), var(--pm-sky-4)) 28px 44px,
-    var(--pm-sky-3) 44px 72px,
-    color-mix(in oklab, var(--pm-sky-2), var(--pm-sky-3)) 72px 96px,
-    var(--pm-sky-2) 96px 136px,
-    color-mix(in oklab, var(--pm-sky-1), var(--pm-sky-2)) 136px 200px,
-    var(--pm-sky-1) 200px calc(100% - 24px),
-    color-mix(in oklab, var(--pm-sky-1), var(--md-surface)) calc(100% - 24px)
-  );
+  /* A noite do altar continua até a praça do mural. */
+  background: var(--pm-sky-1);
 }
 
 /* Estrelas em um ladrilho grande, para a repetição não saltar aos olhos. */
 .stars {
   position: absolute;
-  inset: 0 0 14rem;
+  inset: 0 0 88px;
   --star: from 0deg at 4px 4px, transparent 75%;
   background:
     conic-gradient(var(--star), var(--md-on-surface) 0) 22px 38px,
@@ -40,7 +30,6 @@
 }
 
 .hall-header {
-  --icon-size: 3rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,19 +38,23 @@
   text-align: center;
 }
 
-.hall-header > pm-icon {
+.crown-badge {
+  --icon-size: 2.5rem;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: var(--shape-button);
+  background: var(--md-surface-container-lowest);
   color: var(--md-primary);
-  filter: drop-shadow(0 4px 0 var(--pm-ink));
+  box-shadow: var(--elevation-2);
 }
 
 .hall-header p {
-  max-width: 34rem;
+  max-width: 36rem;
   color: var(--md-on-surface-variant);
   text-wrap: pretty;
-}
-
-.hall-header button {
-  --icon-size: 1.125rem;
 }
 
 #hall-titulo {
@@ -88,7 +81,6 @@
 /* O céu por trás do texto apaga as estrelas que cairiam entre as letras. */
 .hall-header h2,
 .hall-header p,
-.hall-header button,
 .pedestal p {
   background-color: var(--pm-sky-1);
 }
@@ -107,7 +99,7 @@
 }
 
 .pedestal p {
-  max-width: 30rem;
+  max-width: 32rem;
   font-size: var(--text-body-lg);
 }
 
@@ -126,49 +118,26 @@
     linear-gradient(var(--md-outline), var(--md-outline)) 50% 112px / 7.5rem 16px no-repeat;
 }
 
-.hills {
+/* A cidade da história, já à noite. Cada pixel do desenho vale 4 na tela. */
+.skyline {
   position: absolute;
   inset: auto 0 0;
-  height: 5rem;
-  background: color-mix(in oklab, var(--pm-meadow-dark) 70%, var(--pm-sky-1));
-  clip-path: polygon(
-    0 60%,
-    6% 60%,
-    6% 40%,
-    14% 40%,
-    14% 20%,
-    26% 20%,
-    26% 40%,
-    34% 40%,
-    34% 60%,
-    46% 60%,
-    46% 80%,
-    56% 80%,
-    56% 60%,
-    64% 60%,
-    64% 40%,
-    70% 40%,
-    70% 20%,
-    76% 20%,
-    76% 0,
-    86% 0,
-    86% 20%,
-    92% 20%,
-    92% 40%,
-    100% 40%,
-    100% 100%,
-    0 100%
-  );
+  height: 88px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 22' shape-rendering='crispEdges'%3E%3Cpath fill='%233f3478' d='M4 6h6v2h-6zM2 8h10v2h-10zM0 10h14v12h-14zM21 0h2v2h-2zM19 2h6v2h-6zM18 4h8v18h-8zM26 13h18v9h-18zM50 7h6v2h-6zM48 9h10v2h-10zM46 11h14v11h-14zM68 3h1v3h-1zM64 6h10v16h-10zM80 11h10v2h-10zM74 13h22v9h-22zM0 19h96v3h-96z'/%3E%3Cpath fill='%23ffc24b' d='M4 13h2v3h-2zM21 7h2v2h-2zM21 12h2v3h-2zM34 15h3v2h-3zM50 14h2v3h-2zM66 9h2v2h-2zM70 13h2v2h-2zM82 15h2v3h-2z'/%3E%3Cpath fill='%23a07f63' d='M9 13h2v3h-2zM29 15h3v2h-3zM54 14h2v3h-2zM70 9h2v2h-2zM66 13h2v2h-2zM88 15h2v3h-2z'/%3E%3C/svg%3E")
+    0 0 / 384px 88px;
 }
 
-.meadow {
+/* A praça de tijolos: duas fileiras desencontradas por ladrilho. */
+.plaza {
+  --joint: #2b2458;
   position: relative;
-  padding-block: 3rem 5rem;
+  padding-block: 3rem 4rem;
+  border-top: 8px solid #5b4f98;
   background:
-    conic-gradient(from 0deg at 4px 8px, transparent 75%, var(--pm-meadow) 0) 0 0 / 72px 56px,
-    conic-gradient(from 0deg at 4px 8px, transparent 75%, var(--pm-meadow) 0) 44px 30px / 72px 56px,
-    var(--pm-meadow-dark);
-  border-top: 8px solid var(--pm-meadow);
+    conic-gradient(from 0deg at 4px 32px, transparent 75%, var(--joint) 0) 0 0 / 64px 64px,
+    conic-gradient(from 0deg at 4px 32px, transparent 75%, var(--joint) 0) 32px 32px / 64px 64px,
+    repeating-linear-gradient(var(--joint) 0 4px, transparent 4px 32px),
+    #3a3170;
 }
 
 /* Quadro de missões da vila: tábuas, ripa clara no topo e dois postes. */
@@ -216,6 +185,11 @@
   color: var(--md-on-primary-container);
 }
 
+.board-header p {
+  max-width: 42rem;
+  margin-top: 0.25rem;
+}
+
 #mural-titulo {
   font-size: var(--text-headline);
   line-height: var(--text-headline--line-height);
@@ -253,6 +227,57 @@
   color: var(--md-on-primary-container);
 }
 
+/* Placa de transição na saída do mural apontando para a lojinha logo abaixo. */
+.shop-bridge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin-top: 4.5rem;
+  padding: 1.5rem 1.25rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: var(--shape-card);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-3);
+}
+
+.bridge-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-width: 38rem;
+}
+
+.bridge-eyebrow {
+  align-self: flex-start;
+  padding: 0.125rem 0.625rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shop-bridge h3 {
+  color: var(--md-primary);
+  font-size: clamp(1.5rem, 1.25rem + 1.2vw, 2.125rem);
+  line-height: 1.1;
+}
+
+.bridge-copy > p:last-child {
+  color: var(--md-on-surface-variant);
+  text-wrap: pretty;
+}
+
+.shop-bridge a[pmButton] {
+  --icon-size: 1.25rem;
+  flex: none;
+}
+
 @media (width >= 40rem) {
   .hall-grid,
   .notes {
@@ -267,6 +292,13 @@
 
   .board {
     padding-inline: 1.75rem;
+  }
+
+  .shop-bridge {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.75rem 2rem;
   }
 }
 

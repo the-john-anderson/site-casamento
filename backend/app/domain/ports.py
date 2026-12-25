@@ -100,6 +100,10 @@ class OrderRepository(Protocol):
         """Pendentes sem cobrança registrada cuja última tentativa de cobrança é anterior ao prazo."""
         ...
 
+    async def delete_unpaid(self, *, created_before: datetime, limit: int) -> int:
+        """Apaga os recusados e os vencidos mais antigos que o prazo, com tudo o que é deles. Devolve quantos eram."""
+        ...
+
     async def expire_unconfirmed(self, order_id: OrderId, *, attempted_before: datetime) -> bool:
         """Expira só se o pedido segue pendente, sem cobrança registrada nem tentativa nova; `False` se algo mudou."""
         ...
@@ -124,9 +128,24 @@ class AdminRepository(Protocol):
 
     async def list_orders(self, *, before: UUID | None, limit: int) -> tuple[Order, ...]: ...
 
+    async def anonymize_order(self, order_id: OrderId, *, at: datetime) -> Order | None:
+        """Apaga os dados pessoais e devolve o pedido como ficou.
+
+        Um pedido `pending` volta intacto, e um já anonimizado conserva o instante original.
+        """
+        ...
+
+    async def scrub(self) -> None:
+        """Tira do arquivo do banco as sobras do que já foi apagado."""
+        ...
+
 
 class EmailOutbox(Protocol):
     async def due_emails(self, *, now: datetime, limit: int) -> tuple[OutboxEmail, ...]: ...
+
+    async def is_pending(self, email_id: OutboxId) -> bool:
+        """Diz se o e-mail ainda deve sair: não se já saiu, se falhou de vez ou se foi apagado com o pedido."""
+        ...
 
     async def mark_sent(self, email_id: OutboxId, *, at: datetime) -> None: ...
 
@@ -148,16 +167,16 @@ class Wakeable(Protocol):
 class CardBrake(Protocol):
     """Pausa o cartão no site inteiro depois de muitas recusas em pouco tempo."""
 
-    def record_decline(self) -> bool:
-        """Conta a recusa. `True` se foi ela que acionou a pausa."""
+    def start(self, client_ip: str) -> int | None:
+        """Reserva a vaga de uma cobrança. Devolve os segundos de espera se o cartão está pausado, sem reservar."""
         ...
 
-    def retry_after(self) -> int | None:
-        """Os segundos que faltam da pausa, ou `None` se o cartão está liberado."""
+    def finish(self, client_ip: str, *, declined: bool) -> bool:
+        """Devolve a vaga e conta a recusa. `True` se foi ela que acionou a pausa."""
         ...
 
 
 class EmailComposer(Protocol):
     def compose(self, email: OutboxEmail, order: Order) -> EmailMessage | None:
-        """Monta o e-mail na hora do envio; `None` quando não há destinatário configurado."""
+        """Monta o e-mail na hora do envio; `None` quando não há para quem mandar."""
         ...

@@ -2,6 +2,8 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { animate, type AnimationParams, type JSAnimation, type TargetsParam } from 'animejs';
 
+import { mediaSignal } from '../../core/platform/media-signal';
+
 /**
  * Porta única para o Anime.js: no prerender e com movimento reduzido nada anima.
  * O app é zoneless, então os quadros do Anime.js não passam pelo change detection,
@@ -12,22 +14,19 @@ export class Motion {
   private readonly window = isPlatformBrowser(inject(PLATFORM_ID))
     ? inject(DOCUMENT).defaultView
     : null;
-  private readonly reducedState = signal(false);
-  /** Acompanha `prefers-reduced-motion`. No prerender é `false`. */
-  readonly reduced = this.reducedState.asReadonly();
-
-  constructor() {
-    if (typeof this.window?.matchMedia === 'function') {
-      const query = this.window.matchMedia('(prefers-reduced-motion: reduce)');
-      this.reducedState.set(query.matches);
-      query.addEventListener('change', (event) => {
-        this.reducedState.set(event.matches);
-      });
-    }
-  }
+  readonly reduced = mediaSignal('(prefers-reduced-motion: reduce)');
+  private readonly pausedState = signal(false);
+  /** O convidado pausou o que se mexe sem parar. O que responde a um gesto continua. */
+  readonly paused = this.pausedState.asReadonly();
 
   enabled(): boolean {
-    return this.window !== null && !this.reducedState();
+    return this.window !== null && !this.reduced();
+  }
+
+  /** Quem anima por CSS olha o `data-still` do <html>. */
+  togglePaused(): void {
+    this.pausedState.update((paused) => !paused);
+    this.window?.document.documentElement.toggleAttribute('data-still', this.pausedState());
   }
 
   /** Anima se puder. Com `null`, garanta que o elemento já está no estado final. */

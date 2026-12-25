@@ -1,17 +1,20 @@
 import { type Signal, type WritableSignal } from '@angular/core';
 import {
-  applyWhen,
   type FieldTree,
   form,
+  hidden,
   MAX_LENGTH,
   metadata,
   required,
+  type SchemaPath,
   validate,
 } from '@angular/forms/signals';
 
 import { type FieldError } from '../../core/api/api-error';
 import { type OrderRequest, type PaymentMethod, type PaymentRequest } from '../../core/api/models';
 import {
+  cardBrand,
+  cvvLengths,
   digitsOf,
   isExpired,
   isValidCardNumber,
@@ -37,6 +40,7 @@ export interface CheckoutModel {
   readonly full_name: string;
   readonly cpf: string;
   readonly email: string;
+  readonly accept_terms: boolean;
   readonly method: PaymentMethod;
   readonly card: CardModel;
 }
@@ -44,8 +48,8 @@ export interface CheckoutModel {
 export interface CheckoutRules {
   readonly nicknameMax: Signal<number>;
   readonly messageMax: Signal<number>;
-  /** Tier pago escolhido: aí o recado deixa de ser opcional. */
-  readonly wantsImmortal: Signal<boolean>;
+  /** Resposta à pergunta do recado: só com "Sim" ele é pedido. */
+  readonly wantsMessage: Signal<boolean>;
   /** Motivo ligado ao total (piso, teto) que impede cobrar, ou `null`. */
   readonly totalProblem: Signal<string | null>;
 }
@@ -69,64 +73,60 @@ export function checkoutForm(
   rules: CheckoutRules,
 ): FieldTree<CheckoutModel> {
   return form(model, (path) => {
-    required(path.nickname, { message: 'Diga como você quer aparecer no mural.' });
+    // Campo escondido não é validado nem segura erro do servidor: um dado do cartão que ele não
+    // aceitou não pode impedir o pagamento com Pix.
+    hidden(path.nickname, { when: () => !rules.wantsMessage() });
+    hidden(path.message, { when: () => !rules.wantsMessage() });
+    hidden(path.card, { when: ({ valueOf }) => valueOf(path.method) !== 'credit_card' });
+
+    // Sem apelido, o mural mostra "Anônimo": em branco vale.
     metadata(path.nickname, MAX_LENGTH, () => rules.nicknameMax());
-    validate(path.nickname, ({ value }) => textProblem(value(), rules.nicknameMax()));
-
-    required(path.message, {
-      message: 'Para imortalizar um recado, primeiro escreva o recado.',
-      when: () => rules.wantsImmortal(),
-    });
+    validate(path.nickname, ({ value }) => lengthProblem(value(), rules.nicknameMax()));
+    requiredText(path.message, rules.messageMax, 'Escreva o seu recado ou escolha a opção Não.');
     metadata(path.message, MAX_LENGTH, () => rules.messageMax());
-    validate(path.message, ({ value }) => textProblem(value(), rules.messageMax()));
 
-    required(path.full_name, { message: 'Preencha o nome completo de quem vai pagar.' });
-    validate(path.full_name, ({ value }) => textProblem(value(), 100));
-    required(path.cpf, { message: 'Preencha o CPF de quem vai pagar.' });
+    requiredText(path.full_name, () => 100, 'Informe o nome completo do pagador.');
+    required(path.cpf, { message: 'Informe o CPF do pagador.' });
     validate(path.cpf, ({ value }) =>
-      check(value() === '' || isValidCpf(value()), 'CPF inválido. Confira os 11 números.'),
+      check(value() === '' || isValidCpf(value()), 'CPF inválido. Confira os 11 dígitos.'),
     );
-    required(path.email, { message: 'Preencha um e-mail para receber o recibo.' });
+    required(path.email, { message: 'Informe o e-mail que vai receber o recibo.' });
     validate(path.email, ({ value }) =>
       check(
         value() === '' || EMAIL.test(value().trim()),
-        'E-mail inválido. O formato é nome@exemplo.com.',
+        'E-mail inválido. Use o formato nome@exemplo.com.',
       ),
     );
+    required(path.accept_terms, {
+      message: 'Para continuar, aceite os Termos de Uso e a Política de Privacidade.',
+    });
 
-    applyWhen(
-      path.card,
-      ({ valueOf }) => valueOf(path.method) === 'credit_card',
-      (card) => {
-        required(card.number, { message: 'Preencha o número do cartão.' });
-        validate(card.number, ({ value }) =>
-          check(
-            value() === '' || isValidCardNumber(value()),
-            'Número de cartão inválido. Confira os dígitos.',
-          ),
-        );
-        required(card.holder_name, { message: 'Preencha o nome que está no cartão.' });
-        validate(card.holder_name, ({ value }) => textProblem(value(), 100));
-        required(card.expiry, { message: 'Preencha a validade do cartão.' });
-        validate(card.expiry, ({ value }) => expiryProblem(value()));
-        required(card.cvv, { message: 'Preencha o código de segurança.' });
-        validate(card.cvv, ({ value }) =>
-          check(value() === '' || /^\d{3,4}$/.test(value()), 'São 3 ou 4 números, no verso.'),
-        );
-        required(card.postal_code, { message: 'Preencha o CEP da fatura.' });
-        validate(card.postal_code, ({ value }) =>
-          check(value() === '' || digitsOf(value()).length === 8, 'O CEP tem 8 números.'),
-        );
-        required(card.address_number, { message: 'Preencha o número do endereço da fatura.' });
-        validate(card.address_number, ({ value }) => textProblem(value(), 10));
-        required(card.phone, { message: 'Preencha um telefone com DDD.' });
-        validate(card.phone, ({ value }) =>
-          check(
-            value() === '' || isValidPhone(value()),
-            'Telefone inválido. Use DDD e número, como (11) 99999-9999.',
-          ),
-        );
-      },
+    const { card } = path;
+    required(card.number, { message: 'Informe o número do cartão.' });
+    validate(card.number, ({ value }) =>
+      check(
+        value() === '' || isValidCardNumber(value()),
+        'Número do cartão inválido. Confira os dígitos.',
+      ),
+    );
+    requiredText(card.holder_name, () => 100, 'Informe o nome impresso no cartão.');
+    required(card.expiry, { message: 'Informe a validade do cartão.' });
+    validate(card.expiry, ({ value }) => expiryProblem(value()));
+    required(card.cvv, { message: 'Informe o código de segurança do cartão.' });
+    validate(card.cvv, ({ value, valueOf }) =>
+      cvvProblem(value(), cvvLengths(cardBrand(valueOf(card.number)))),
+    );
+    required(card.postal_code, { message: 'Informe o CEP do endereço da fatura.' });
+    validate(card.postal_code, ({ value }) =>
+      check(value() === '' || digitsOf(value()).length === 8, 'CEP inválido. São 8 dígitos.'),
+    );
+    requiredText(card.address_number, () => 10, 'Informe o número do endereço da fatura.');
+    required(card.phone, { message: 'Informe um telefone com DDD.' });
+    validate(card.phone, ({ value }) =>
+      check(
+        value() === '' || isValidPhone(value()),
+        'Telefone inválido. Informe DDD e número, como (11) 99999-9999.',
+      ),
     );
 
     validate(path, () => check(rules.totalProblem() === null, rules.totalProblem() ?? ''));
@@ -142,16 +142,19 @@ function check(ok: boolean, message: string): Problem | undefined {
   return ok ? undefined : { kind: 'invalid', message };
 }
 
-/** Conta caracteres como o backend (code points). Vazio é assunto do `required`. */
-function textProblem(value: string, max: number): Problem | undefined {
-  if (value === '') {
-    return undefined;
-  }
-  const text = value.trim();
-  return (
-    check(text !== '', 'Espaço em branco não conta. Escreva alguma coisa.') ??
-    check(Array.from(text).length <= max, `Use no máximo ${max} caracteres.`)
+/** Para o `required`, só espaços já é um valor. Aqui conta como vazio. */
+function requiredText(path: SchemaPath<string>, max: () => number, message: string): void {
+  required(path, { message });
+  validate(
+    path,
+    ({ value }) =>
+      check(value() === '' || value().trim() !== '', message) ?? lengthProblem(value(), max()),
   );
+}
+
+/** Conta caracteres como o backend (code points). */
+function lengthProblem(value: string, max: number): Problem | undefined {
+  return check(Array.from(value.trim()).length <= max, `Use no máximo ${max} caracteres.`);
 }
 
 function expiryProblem(value: string): Problem | undefined {
@@ -160,8 +163,15 @@ function expiryProblem(value: string): Problem | undefined {
   }
   const expiry = parseExpiry(value);
   return (
-    check(expiry !== null, 'Use mês e ano, como 05/30.') ??
+    check(expiry !== null, 'Validade inválida. Informe mês e ano, como 05/30.') ??
     check(expiry !== null && !isExpired(expiry, new Date()), 'Este cartão está vencido.')
+  );
+}
+
+function cvvProblem(value: string, lengths: readonly number[]): Problem | undefined {
+  return check(
+    value === '' || lengths.includes(value.length),
+    `Código de segurança inválido. São ${lengths.join(' ou ')} dígitos.`,
   );
 }
 
@@ -207,11 +217,11 @@ export interface ServerProblem extends Problem {
   readonly fieldTree: FieldTree<unknown>;
 }
 
-/** Liga `errors[].field` do contrato ao campo da tela. O que não tem campo fica em `rest`. */
+/** Liga `errors[].field` do contrato ao campo da tela. O que não tem campo fica de fora. */
 export function mapServerErrors(
   fields: FieldTree<CheckoutModel>,
   errors: readonly FieldError[],
-): { readonly mapped: readonly ServerProblem[]; readonly rest: readonly string[] } {
+): readonly ServerProblem[] {
   const targets: Readonly<Record<string, FieldTree<string>>> = {
     nickname: fields.nickname,
     message: fields.message,
@@ -228,15 +238,8 @@ export function mapServerErrors(
     'payment.billing.address_number': fields.card.address_number,
     'payment.billing.phone': fields.card.phone,
   };
-  const mapped: ServerProblem[] = [];
-  const rest: string[] = [];
-  for (const { field, message } of errors) {
+  return errors.flatMap(({ field, message }) => {
     const fieldTree = targets[field];
-    if (fieldTree) {
-      mapped.push({ kind: 'server', message, fieldTree });
-    } else {
-      rest.push(message);
-    }
-  }
-  return { mapped, rest };
+    return fieldTree ? [{ kind: 'server', message, fieldTree }] : [];
+  });
 }

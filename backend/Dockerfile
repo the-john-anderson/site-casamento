@@ -2,7 +2,8 @@
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # As imagens oficiais vêm do espelho público da AWS: o Docker Hub limita downloads anônimos por IP.
-FROM public.ecr.aws/docker/library/python:3.15.3-slim-trixie@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS python
+# Alpine, e não Debian: a base slim trazia dezenas de falhas altas ainda sem correção, seis delas no SQLite do Python.
+FROM public.ecr.aws/docker/library/python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS python
 
 FROM python AS build
 COPY --from=uv /uv /usr/local/bin/uv
@@ -34,15 +35,13 @@ USER 10001:10001
 CMD ["/usr/local/bin/sqlite_backup.sh"]
 
 FROM python AS runtime
-# As correções de segurança do Debian saem antes de a imagem base ser refeita.
+# O "upgrade" traz as correções de segurança que saem antes de a imagem base ser refeita.
 # O pip não é usado em runtime: sem ele, há menos superfície de ataque.
-RUN apt-get update \
-    && apt-get upgrade --yes --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
+RUN apk upgrade --no-cache \
     && python -m pip uninstall --yes pip \
-    && groupadd --gid 10001 app \
-    && useradd --uid 10001 --gid app --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app \
-    && install --directory --owner app --group app --mode 0700 /data
+    && addgroup -g 10001 app \
+    && adduser -D -H -u 10001 -G app -h /nonexistent -s /sbin/nologin app \
+    && install -d -o app -g app -m 0700 /data
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

@@ -1,54 +1,62 @@
-import { isPlatformBrowser } from '@angular/common';
-import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { inject, Service, signal } from '@angular/core';
+
+import { Stage } from '../../core/stage/stage';
 
 const SESSION_KEY = 'pokemart.start';
 
-/** O overlay aparece uma vez por sessão: voltar da Mochila ou recarregar não o mostra de novo. */
+/**
+ * A tela PRESS START aparece em toda entrada no site. Só fica de fora para quem já apertou Start
+ * nesta aba e está recarregando, voltando pelo histórico ou navegando dentro do app.
+ */
 @Service()
 export class PressStartState {
-  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly stage = inject(Stage);
+  private readonly document = inject(DOCUMENT);
   private readonly openState = signal(true);
-  private readonly armedState = signal(false);
   readonly open = this.openState.asReadonly();
+
   /**
-   * O resto da página só trava depois que o overlay sabe se fechar. Assim o HTML pré-renderizado
-   * nunca prende quem está sem JavaScript.
+   * Chamado depois da hidratação, quando a tela já sabe se fechar: só então o resto da página
+   * trava. Devolve `false` se o convidado não precisa apertar Start de novo.
    */
-  readonly blocking = computed(() => this.openState() && this.armedState());
-
-  /** Chamado depois da hidratação. Devolve `true` se o convidado já apertou Start nesta sessão. */
   arm(): boolean {
-    const remembered = this.openState() && this.session('read');
-    if (remembered) {
-      this.openState.set(false);
-    }
-    this.armedState.set(true);
-    return remembered;
+    const isPassed = isReturning() && rememberedStart();
+    // Marca que esconde a tela sem a animação de saída. index.html já a pôs antes do primeiro quadro.
+    this.document.documentElement.toggleAttribute('data-started', isPassed);
+    this.openState.set(!isPassed);
+    this.stage.gateOpen.set(!isPassed);
+    return !isPassed;
   }
 
-  /** O convidado apertou Start: vale para a sessão inteira. */
+  /** O convidado apertou Start. */
   start(): void {
-    this.session('write');
-    this.openState.set(false);
-  }
-
-  /** Fecha só agora, para quem chegou por um link direto. */
-  dismiss(): void {
-    this.openState.set(false);
-  }
-
-  private session(action: 'read' | 'write'): boolean {
-    if (!this.isBrowser) {
-      return false;
-    }
     try {
-      if (action === 'write') {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      }
-      return sessionStorage.getItem(SESSION_KEY) === '1';
+      sessionStorage.setItem(SESSION_KEY, '1');
     } catch {
-      // Armazenamento bloqueado: a tela de título só volta a aparecer ao recarregar.
-      return false;
+      // Armazenamento bloqueado: vale até recarregar.
     }
+    this.openState.set(false);
+    this.stage.gateOpen.set(false);
+  }
+
+  /** A página saiu de cena com a tela ainda aberta, como no botão voltar do navegador. */
+  disarm(): void {
+    this.stage.gateOpen.set(false);
+  }
+}
+
+/** Endereço digitado e link de fora são entradas novas, mesmo em uma aba que já passou pelo Start. */
+function isReturning(): boolean {
+  const [entry] = performance.getEntriesByType('navigation');
+  const type = entry && 'type' in entry ? entry.type : null;
+  return type === 'reload' || type === 'back_forward';
+}
+
+function rememberedStart(): boolean {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === '1';
+  } catch {
+    return false;
   }
 }

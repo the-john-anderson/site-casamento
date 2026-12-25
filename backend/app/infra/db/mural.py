@@ -27,12 +27,15 @@ class SqliteMuralRepository:
         self._database: Database = database
 
     async def hall_of_fame(self) -> tuple[MuralEntry, ...]:
-        condition = f"{_VISIBLE} AND o.immortal_tier <> 'none' ORDER BY o.immortal_tier = 'legendary' DESC, m.id DESC"
+        condition = (
+            f"{_VISIBLE} AND o.immortal_tier IN ('gold', 'legendary') "
+            "ORDER BY o.immortal_tier = 'legendary' DESC, m.id DESC"
+        )
         return _to_public(await self._fetch(condition, {}))
 
     async def common_entries(self, *, before: UUID | None, limit: int) -> tuple[MuralEntry, ...]:
         condition = (
-            f"{_VISIBLE} AND o.immortal_tier = 'none' "
+            f"{_VISIBLE} AND o.immortal_tier = 'common' "
             "AND (:before IS NULL OR m.id < :before) ORDER BY m.id DESC LIMIT :n"
         )
         return _to_public(await self._fetch(condition, {"before": str(before) if before else None, "n": limit}))

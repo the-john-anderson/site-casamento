@@ -1,31 +1,36 @@
 @if (state.open()) {
   <div
-    #overlay
-    class="overlay dusk-sky"
+    class="overlay"
+    [class.waiting]="!ready()"
     role="dialog"
     aria-modal="true"
     aria-labelledby="press-start-title"
     aria-describedby="press-start-hint"
-    tabindex="-1"
     data-testid="press-start"
-    [attr.data-scroll-lock]="state.blocking() ? '' : null"
-    animate.leave="lifting"
+    animate.leave="leaving"
   >
-    <i class="stars"></i>
+    <i class="stars" aria-hidden="true"></i>
     <div class="card">
       <p class="brand">Poké Mart de Casamento</p>
       <h2 id="press-start-title">
-        <span class="sr-only">John &amp; Laila</span>
+        <span class="sr-only">JOHN &amp; LAILA • 29/05/2027</span>
         <pm-couple-names />
+        <span class="date" aria-hidden="true">29/05/2027</span>
       </h2>
-      <p class="date">29 de Maio de 2027</p>
-      <button pmButton type="button" size="lg" class="start" (click)="start()">
-        <span class="play" aria-hidden="true">▶</span> PRESS START
+      <button
+        #button
+        pmButton
+        type="button"
+        size="lg"
+        class="start"
+        [loading]="!ready()"
+        (click)="start()"
+      >
+        <span class="play" aria-hidden="true">▶</span> Clique aqui para começar
       </button>
-      <button pmButton type="button" variant="outlined" class="quiet" (click)="startMuted()">
-        Começar sem som
-      </button>
-      <p id="press-start-hint" class="hint">Toque na tela ou aperte qualquer tecla</p>
+      <p id="press-start-hint" class="hint">
+        <pm-icon name="sound" />Ligue o som para a experiência completa
+      </p>
     </div>
     <app-title-scene />
   </div>

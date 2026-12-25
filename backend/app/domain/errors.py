@@ -1,4 +1,7 @@
-"""Erros de negócio. A API os converte para RFC 9457; o texto de `detail` pode ser lido pelo convidado."""
+"""Erros de negócio. A API os converte para RFC 9457; o texto de `detail` pode ser lido pelo convidado.
+
+Quase todos aparecem na hora de pagar: o tom é o de um banco, claro e educado, sem brincadeira.
+"""
 
 from typing import ClassVar, NamedTuple
 
@@ -27,17 +30,46 @@ class InvalidInputError(DomainError):
 
 class UnknownItemError(DomainError):
     slug: ClassVar[str] = "unknown-item"
-    default_detail: ClassVar[str] = "Um dos itens da Mochila não existe mais na lojinha."
+    default_detail: ClassVar[str] = "Um dos presentes escolhidos não está mais disponível."
 
 
 class MessageRejectedError(DomainError):
     slug: ClassVar[str] = "message-rejected"
-    default_detail: ClassVar[str] = "Esse recado não passou pelo filtro. Vale zoeira, mas respeite a avó."
+    default_detail: ClassVar[str] = "O recado não passou pela moderação. Revise o texto e envie de novo."
 
 
 class ImmortalNeedsMessageError(DomainError):
     slug: ClassVar[str] = "immortal-needs-message"
-    default_detail: ClassVar[str] = "Para imortalizar um recado, primeiro escreva o recado."
+    default_detail: ClassVar[str] = "Escreva o recado que vai para o mural ou siga sem recado."
+
+
+class PrivacyOutdatedError(DomainError):
+    """O aceite é de uma versão antiga dos textos. Só é levantado com a certeza de que a chave não cobrou nada."""
+
+    slug: ClassVar[str] = "privacy-outdated"
+    default_detail: ClassVar[str] = (
+        "Os Termos de Uso e a Política de Privacidade foram atualizados. Nada foi cobrado. "
+        "Recarregue a página, leia a versão atual e envie o pedido de novo."
+    )
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Libera a chave na tela: depois de recarregar, o corpo muda e a mesma chave responderia 409.
+        self.not_charged: bool = True
+
+
+class TotalChangedError(DomainError):
+    """O valor de hoje não é o que a tela mostrou. Só é levantado com a certeza de que a chave não cobrou nada."""
+
+    slug: ClassVar[str] = "total-changed"
+    default_detail: ClassVar[str] = (
+        "O valor deste pedido mudou depois que a página foi aberta. Nada foi cobrado. "
+        "Recarregue a página, confira o novo total e envie o pedido de novo."
+    )
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.not_charged: bool = True
 
 
 class BelowFloorError(DomainError):
@@ -52,7 +84,7 @@ class AboveLimitError(DomainError):
 
 class InstallmentsInvalidError(DomainError):
     slug: ClassVar[str] = "installments-invalid"
-    default_detail: ClassVar[str] = "Esse parcelamento não está disponível para o valor escolhido."
+    default_detail: ClassVar[str] = "Este parcelamento não está disponível."
 
 
 class IdempotencyKeyMissingError(DomainError):
@@ -65,11 +97,20 @@ class IdempotencyConflictError(DomainError):
     default_detail: ClassVar[str] = "Este pedido já foi enviado com outros dados. Comece um novo pedido."
 
 
+class OrderPendingError(DomainError):
+    slug: ClassVar[str] = "order-pending"
+    default_detail: ClassVar[str] = (
+        "Este pedido ainda espera o pagamento. Aguarde ele ser pago ou vencer e tente de novo."
+    )
+
+
 class PaymentDeclinedError(DomainError):
     """O gateway recusou e nada foi cobrado."""
 
     slug: ClassVar[str] = "payment-declined"
-    default_detail: ClassVar[str] = "O cartão foi recusado. Confira os dados ou tente outro cartão, ou o Pix."
+    default_detail: ClassVar[str] = (
+        "O pagamento não foi aprovado. Confira os dados do cartão, use outro cartão ou pague com Pix."
+    )
 
 
 class PayerRejectedError(PaymentDeclinedError):
@@ -80,7 +121,9 @@ class PaymentUnavailableError(DomainError):
     """O gateway falhou. `charge_possible` diz se a cobrança pode ter sido criada mesmo assim."""
 
     slug: ClassVar[str] = "payment-unavailable"
-    default_detail: ClassVar[str] = "O caixa da lojinha está fora do ar. Tente de novo em alguns minutos."
+    default_detail: ClassVar[str] = (
+        "O serviço de pagamento está indisponível no momento. Tente de novo em alguns minutos."
+    )
 
     def __init__(self, detail: str | None = None, *, charge_possible: bool = False) -> None:
         super().__init__(detail)
@@ -96,7 +139,7 @@ class PaymentAmbiguousError(DomainError):
 
 class RateLimitedError(DomainError):
     slug: ClassVar[str] = "rate-limited"
-    default_detail: ClassVar[str] = "Calma, treinador! Muitas tentativas seguidas. Espere um pouco e tente de novo."
+    default_detail: ClassVar[str] = "Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo."
 
     def __init__(self, detail: str | None = None, *, retry_after: int = 60, not_charged: bool = False) -> None:
         super().__init__(detail)
@@ -106,7 +149,7 @@ class RateLimitedError(DomainError):
 
 class PayloadTooLargeError(DomainError):
     slug: ClassVar[str] = "payload-too-large"
-    default_detail: ClassVar[str] = "A Mochila está pesada demais: o pedido passou do tamanho permitido."
+    default_detail: ClassVar[str] = "O pedido passou do tamanho permitido."
 
 
 class NotFoundError(DomainError):
@@ -121,7 +164,7 @@ class UnauthorizedError(DomainError):
 
 class ForbiddenError(DomainError):
     slug: ClassVar[str] = "forbidden"
-    default_detail: ClassVar[str] = "Você não tem permissão para entrar aqui."
+    default_detail: ClassVar[str] = "Você não tem permissão para acessar esta área."
 
 
 class EmailDeliveryError(Exception):

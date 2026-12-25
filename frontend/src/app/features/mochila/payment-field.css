@@ -1,0 +1,75 @@
+/*
+ * Quem põe dois campos lado a lado os transforma em subgrid: as linhas fixas daqui alinham as
+ * caixas mesmo que só um tenha dica de duas linhas.
+ */
+:host {
+  display: block;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+label {
+  grid-row: 1;
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.hint {
+  grid-row: 2;
+  margin-bottom: 0.375rem;
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+}
+
+.box {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--md-outline);
+  border-radius: 0.5rem;
+  background: var(--md-surface-container-lowest);
+}
+
+.box:focus-within {
+  border-color: var(--md-primary);
+  outline: 2px solid var(--md-primary);
+}
+
+.box.invalid {
+  border-color: var(--md-error);
+}
+
+.box.invalid:focus-within {
+  outline-color: var(--md-error);
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  /* 16px ou mais: abaixo disso o Safari do iPhone dá zoom ao focar. */
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.error {
+  grid-row: 4;
+  margin-top: 0.375rem;
+  color: var(--md-error);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.35;
+}

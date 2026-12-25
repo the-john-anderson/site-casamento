@@ -5,12 +5,27 @@
     <title>John &amp; Laila • 29 de Maio de 2027 | Poké Mart de Casamento</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Quem já apertou Start e só recarregou não vê a tela de título piscar antes da hidratação.
+      // A regra que vale é a de press-start-state.ts. A CSP do nginx libera este texto pelo hash.
+      try {
+        const [entry] = performance.getEntriesByType('navigation');
+        if (
+          sessionStorage.getItem('pokemart.start') === '1' &&
+          /^(reload|back_forward)$/.test(entry?.type)
+        ) {
+          document.documentElement.dataset.started = '';
+        }
+      } catch {
+        // Armazenamento bloqueado: a tela aparece.
+      }
+    </script>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#1c1838" />
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="Uma aventura em três atos, uma lojinha de presentes simbólicos e um mural de recados. Pega a Mochila e vem!"
+      content="A história de John &amp; Laila em três fases, mural de recados e lojinha de presentes simbólicos. Pega a Mochila e vem!"
     />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <!-- https://example.invalid é trocado por SITE_URL em scripts/finalize-build.mjs -->
@@ -20,7 +35,7 @@
     <meta property="og:title" content="John &amp; Laila • 29 de Maio de 2027" />
     <meta
       property="og:description"
-      content="Uma aventura em três atos, uma lojinha de presentes simbólicos e um mural de recados. Pega a Mochila e vem!"
+      content="A história de John &amp; Laila em três fases, mural de recados e lojinha de presentes simbólicos. Pega a Mochila e vem!"
     />
     <meta property="og:url" content="https://example.invalid/" />
     <meta property="og:image" content="https://example.invalid/assets/og-image.png" />
@@ -29,13 +44,13 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="John e Laila em pixel art no altar, ao entardecer, com a data 29 de Maio de 2027"
+      content="John e Laila em pixel art no altar, sob o céu da noite, com a data 29 de Maio de 2027"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="John &amp; Laila • 29 de Maio de 2027" />
     <meta
       name="twitter:description"
-      content="Uma aventura em três atos, uma lojinha de presentes simbólicos e um mural de recados."
+      content="A história de John &amp; Laila em três fases, mural de recados e lojinha de presentes simbólicos."
     />
     <meta name="twitter:image" content="https://example.invalid/assets/og-image.png" />
   </head>

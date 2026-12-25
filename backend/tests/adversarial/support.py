@@ -8,8 +8,10 @@ from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
 
-from app.domain.models import Charge, Order, OrderId, PaymentCapabilities, PlaceOrder
+from app.application.email_worker import EmailOutboxWorker
+from app.domain.models import Charge, EmailMessage, Order, OrderId, PaymentCapabilities, PlaceOrder
 from app.infra.db.rows import fetch_all
+from app.infra.email.composer import ThemedEmailComposer
 from app.infra.payments.mock import MockPaymentGateway
 from tests.factories import PlaceOrderFactory, pix_payload
 
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
     import httpx
     from starlette.types import ASGIApp, Message
 
+    from app.domain.ports import EmailOutbox
     from tests.conftest import World
 
 PROBLEM: Final = "application/problem+json"
@@ -70,6 +73,30 @@ async def next_email_at(world: World) -> datetime | None:
         )
     due = rows[0]["due"]
     return None if due is None else datetime.fromisoformat(str(due))
+
+
+@dataclass
+class MailRecorder:
+    """Guarda o que sairia por e-mail. `on_send` deixa o teste agir enquanto a mensagem está saindo."""
+
+    on_send: Callable[[EmailMessage], Awaitable[None]] | None = None
+    sent: list[EmailMessage] = field(default_factory=list)
+
+    async def send(self, message: EmailMessage) -> None:
+        if self.on_send is not None:
+            await self.on_send(message)
+        self.sent.append(message)
+
+
+def mail_worker(world: World, recorder: MailRecorder, *, outbox: EmailOutbox | None = None) -> EmailOutboxWorker:
+    """Monta a fila com os textos de verdade; só o envio é simulado."""
+    return EmailOutboxWorker(
+        outbox=outbox or world.outbox,
+        orders=world.orders,
+        composer=ThemedEmailComposer(couple_emails=("john@example.com",)),
+        service=recorder,
+        order_locks=world.order_locks,
+    )
 
 
 @dataclass

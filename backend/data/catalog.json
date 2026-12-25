@@ -38,7 +38,7 @@
       "name": "Sofá da Soneca Lendária",
       "description": "Bloqueia a passagem da sala. Só acorda com flauta ou cheiro de pizza.",
       "price": "3200.00",
-      "sprite": "sofa-soneca.webp",
+      "sprite": "sofa-soneca",
       "captions": [
         {
           "min_percent": 1,
@@ -70,7 +70,7 @@
       "name": "TV Grande Demais Para a Parede",
       "description": "Laila mediu a parede. John mediu a vontade. Venceu a vontade.",
       "price": "2800.00",
-      "sprite": "tv-tela-gigante.webp",
+      "sprite": "tv-tela-gigante",
       "captions": [
         {
           "min_percent": 1,
@@ -102,7 +102,7 @@
       "name": "Panela de Pressão Psicológica",
       "description": "Apita, treme e ninguém tem coragem de abrir. Igual a grupo da família.",
       "price": "420.00",
-      "sprite": "panela-de-pressao.webp",
+      "sprite": "panela-de-pressao",
       "captions": [
         {
           "min_percent": 1,
@@ -134,7 +134,7 @@
       "name": "Air Fryer Nível 100",
       "description": "Único monstrinho inicial que o casal escolheu sem brigar.",
       "price": "650.00",
-      "sprite": "air-fryer.webp",
+      "sprite": "air-fryer",
       "captions": [
         {
           "min_percent": 1,
@@ -166,7 +166,7 @@
       "name": "Kit Emergência Queimei o Jantar",
       "description": "Poção de cura entregue por motoboy em até 50 minutos.",
       "price": "40.00",
-      "sprite": "kit-ifood.webp",
+      "sprite": "kit-ifood",
       "captions": [
         {
           "min_percent": 1,
@@ -198,7 +198,7 @@
       "name": "Colchão da Paz Mundial",
       "description": "Grande o bastante para uma briga inteira sem ninguém se encostar.",
       "price": "3500.00",
-      "sprite": "colchao-da-paz.webp",
+      "sprite": "colchao-da-paz",
       "captions": [
         {
           "min_percent": 1,
@@ -230,7 +230,7 @@
       "name": "Coberta Anti-Roubo de Madrugada",
       "description": "Item defensivo. Reduz em 80% o furto noturno de cobertor.",
       "price": "280.00",
-      "sprite": "coberta-dupla.webp",
+      "sprite": "coberta-dupla",
       "captions": [
         {
           "min_percent": 1,
@@ -253,7 +253,7 @@
           "text": "Coberta completa! O roubo continua, mas agora com fartura."
         }
       ],
-      "overkill_caption": "Modo Patrão: agora são duas cobertas. Vocês salvaram este casamento.",
+      "overkill_caption": "Modo Patrão: agora são duas cobertas. O ladrão se aposentou e a gente dorme de conchinha.",
       "upsell": false
     },
     {
@@ -262,7 +262,7 @@
       "name": "Protetor de Ouvido Anti-Ronco",
       "description": "Golpe Ronco não teve efeito! Válido para os dois lados da cama.",
       "price": "35.00",
-      "sprite": "protetor-auricular.webp",
+      "sprite": "protetor-auricular",
       "captions": [
         {
           "min_percent": 1,
@@ -294,7 +294,7 @@
       "name": "Cadeira Gamer Que Prometia Curar a Lombar",
       "description": "Tem LED. O LED aumenta a produtividade em 0%.",
       "price": "1500.00",
-      "sprite": "cadeira-gamer.webp",
+      "sprite": "cadeira-gamer",
       "captions": [
         {
           "min_percent": 1,
@@ -323,10 +323,10 @@
     {
       "id": "teclado-barulhento",
       "category_id": "office",
-      "name": "Teclado Mecânico do Divórcio",
-      "description": "Clique audível a três cômodos. Laila já escondeu o cabo duas vezes.",
+      "name": "Teclado Mecânico Acorda-Vizinho (Switch Azul)",
+      "description": "Clique audível a três cômodos. Brilha na reunião das 8h e na jogatina das 3h da manhã.",
       "price": "600.00",
-      "sprite": "teclado-barulhento.webp",
+      "sprite": "teclado-barulhento",
       "captions": [
         {
           "min_percent": 1,
@@ -358,7 +358,7 @@
       "name": "Robô Aspirador com Nome de Gente",
       "description": "Bate na parede, se perde e volta para a base. Já é da família.",
       "price": "1800.00",
-      "sprite": "robo-aspirador.webp",
+      "sprite": "robo-aspirador",
       "captions": [
         {
           "min_percent": 1,
@@ -387,10 +387,10 @@
     {
       "id": "lava-loucas",
       "category_id": "faxina",
-      "name": "Lava-Louças, a Terapeuta do Casal",
-      "description": "Resolve 90% das discussões. Os outros 10% são sobre como arrumar os pratos nela.",
+      "name": "Lava-Louças, a Juíza de Paz da Pia",
+      "description": "Encerra 90% dos debates sobre de quem é a vez. Os outros 10% são sobre como arrumar os pratos nela.",
       "price": "3000.00",
-      "sprite": "lava-loucas.webp",
+      "sprite": "lava-loucas",
       "captions": [
         {
           "min_percent": 1,
@@ -410,7 +410,7 @@
         },
         {
           "min_percent": 100,
-          "text": "Lava-louças completa! Economizou anos de terapia."
+          "text": "Lava-louças completa! A esponja se aposentou com honras."
         }
       ],
       "overkill_caption": "Overkill! Agora ela lava, seca e ainda pergunta como foi o nosso dia.",
@@ -422,7 +422,7 @@
       "name": "Jantar Chique com Porção Minúscula",
       "description": "Três garfos, um camarão e uma foto. Depois a gente passa no lanche.",
       "price": "500.00",
-      "sprite": "jantar-romantico.webp",
+      "sprite": "jantar-romantico",
       "captions": [
         {
           "min_percent": 1,
@@ -454,7 +454,7 @@
       "name": "Passagem Para Bem Longe do Grupo da Família",
       "description": "Usaram Voar! Destino: qualquer lugar sem sinal de celular.",
       "price": "4500.00",
-      "sprite": "passagem-aventura.webp",
+      "sprite": "passagem-aventura",
       "captions": [
         {
           "min_percent": 1,
@@ -486,7 +486,7 @@
       "name": "Ímã de Geladeira Obrigatório",
       "description": "Drop garantido de toda viagem. Ocupa espaço no inventário para sempre.",
       "price": "30.00",
-      "sprite": "ima-de-geladeira.webp",
+      "sprite": "ima-de-geladeira",
       "captions": [
         {
           "min_percent": 1,
@@ -533,16 +533,22 @@
   "default_percent": 35,
   "immortal_tiers": [
     {
+      "id": "common",
+      "name": "Recado Comum",
+      "price": "1.00",
+      "description": "Aparece no mural público dos noivos, junto com o resto da galera."
+    },
+    {
       "id": "gold",
       "name": "Recado Imortal Dourado",
       "price": "50.00",
-      "description": "Moldura dourada e lugar fixo no Hall da Fama. O recado que o admin não apaga. Vale zoeira, mas respeite a avó."
+      "description": "Destaque dourado no Hall da Fama, no topo do mural. O recado que o admin não apaga. Pode caprichar na humilhação pública dos noivos — só não escreva nada que exija advogado na segunda-feira."
     },
     {
       "id": "legendary",
       "name": "Modo Lendário",
       "price": "100.00",
-      "description": "Borda holográfica animada no topo do Hall da Fama. Brilha mais que o vestido. Quase."
+      "description": "Destaque supremo: borda holográfica animada, acima de todos no Hall da Fama. O admin também não apaga, então capriche na humilhação dos noivos em dobro."
     }
   ]
 }

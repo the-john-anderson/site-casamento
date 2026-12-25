@@ -1,0 +1,53 @@
+/*
+ * Folha clara de tudo que envolve dinheiro: checkout e acompanhamento do pedido. Trocar os papéis de
+ * cor, forma e fonte aqui veste também os componentes comuns e deixa o jogo do lado de fora.
+ * Todos os pares de texto passam de 4,5:1.
+ */
+.payment-surface {
+  --font-display: var(--font-body);
+  --shape-button: 0.625rem;
+  --shape-button-pressed: 0.625rem;
+  --md-primary: #2c3f94;
+  --md-on-primary: #fff;
+  --md-primary-container: #e0e4ff;
+  --md-on-primary-container: #111f5e;
+  --md-secondary: #1d6b3c;
+  --md-secondary-container: #dcf3e2;
+  --md-on-secondary-container: #0c3d20;
+  --md-error: #b3261e;
+  --md-error-container: #fce4e1;
+  --md-on-error-container: #5a120d;
+  --md-surface: #fff;
+  --md-surface-container-lowest: #fff;
+  --md-surface-container-low: #f6f6fb;
+  --md-surface-container: #f0f0f7;
+  --md-surface-container-high: #e7e7f1;
+  --md-on-surface: #1a1a23;
+  --md-on-surface-variant: #454754;
+  --md-outline: #6c6e80;
+  --md-outline-variant: #c9c9d6;
+  /* Vira o respiro branco entre o controle e o contorno de foco. */
+  --pm-ink: #fff;
+  color-scheme: light;
+  border-radius: 1rem;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+
+/* `:host-context` alcança o botão de um componente filho, como o do Pix. */
+.payment-surface [pmButton],
+:host-context(.payment-surface) [pmButton] {
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.payment-surface [pmButton][data-size='lg'],
+:host-context(.payment-surface) [pmButton][data-size='lg'] {
+  font-size: 1.125rem;
+}
+
+.payment-surface [pmButton][data-variant='outlined'],
+:host-context(.payment-surface) [pmButton][data-variant='outlined'] {
+  border-color: var(--md-outline);
+}

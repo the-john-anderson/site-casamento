@@ -1,62 +1,67 @@
 <article>
-  <header class="plate pixel-corners">
-    <div class="plate-body pixel-corners">
-      @if (entry().tier !== 'none') {
+  <header class="plate step">
+    <div class="plate-body step">
+      @if (entry().tier !== 'common') {
         <pm-icon name="crown" />
       }
       <h3 dir="auto">{{ entry().nickname }}</h3>
     </div>
   </header>
 
-  <div class="frame pixel-corners">
-    <div class="edge pixel-corners">
+  <div class="frame step">
+    @if (entry().tier === 'common') {
+      <div class="edge step"></div>
+    } @else {
+      <div
+        class="edge shine"
+        [class.holo]="entry().tier === 'legendary'"
+        pmPauseOffscreen
+        aria-hidden="true"
+      ></div>
+    }
+    <div class="body step">
       @if (entry().tier === 'legendary') {
-        <div class="holo" pmPauseOffscreen aria-hidden="true"></div>
+        <p class="rank">Recado Lendário</p>
+      } @else if (entry().tier === 'gold') {
+        <p class="rank">Recado Dourado</p>
       }
-      <div class="body pixel-corners">
-        @if (entry().tier === 'legendary') {
-          <p class="rank">Recado Lendário</p>
-        } @else if (entry().tier === 'gold') {
-          <p class="rank">Recado Dourado</p>
-        }
-        <div class="speech">
-          <app-creature class="portrait" [seed]="entry().id" />
-          <p class="message" dir="auto">{{ message() }}</p>
-        </div>
+      <div class="speech">
+        <app-creature class="portrait" [seed]="entry().id" />
+        <p class="message" dir="auto">{{ message() }}</p>
+      </div>
 
-        <footer>
-          @if (shownGifts().length > 0) {
-            <ul class="gifts" aria-label="Presentes escolhidos">
-              @for (gift of shownGifts(); track $index) {
-                <li>
-                  @if (gift.sprite; as sprite) {
-                    <pm-sprite [file]="sprite" [size]="32" />
-                  } @else {
-                    <pm-icon name="gift" />
-                  }
-                  <span>{{ gift.name }}</span>
-                </li>
+      <footer>
+        @if (shownGifts().length > 0) {
+          <ul class="gifts" aria-label="Presentes escolhidos">
+            @for (gift of shownGifts(); track $index) {
+              <li>
+                @if (gift.sprite; as sprite) {
+                  <pm-sprite [name]="sprite" [size]="32" />
+                } @else {
+                  <pm-icon name="gift" />
+                }
+                <span>{{ gift.name }}</span>
+              </li>
+            }
+          </ul>
+        }
+        @if (otherGifts().length > 0) {
+          <details>
+            <summary>
+              e mais {{ otherGifts().length }}
+              {{ otherGifts().length === 1 ? 'presente' : 'presentes' }}
+            </summary>
+            <ul class="others">
+              @for (gift of otherGifts(); track $index) {
+                <li>{{ gift.name }}</li>
               }
             </ul>
-          }
-          @if (otherGifts().length > 0) {
-            <details>
-              <summary>
-                e mais {{ otherGifts().length }}
-                {{ otherGifts().length === 1 ? 'presente' : 'presentes' }}
-              </summary>
-              <ul class="others">
-                @for (gift of otherGifts(); track $index) {
-                  <li>{{ gift.name }}</li>
-                }
-              </ul>
-            </details>
-          }
-          <time [attr.datetime]="entry().published_at" [title]="entry().published_at | fullDate">{{
-            entry().published_at | relativeDate
-          }}</time>
-        </footer>
-      </div>
+          </details>
+        }
+        <time [attr.datetime]="entry().published_at" [title]="entry().published_at | fullDate">{{
+          entry().published_at | relativeDate
+        }}</time>
+      </footer>
     </div>
   </div>
 </article>

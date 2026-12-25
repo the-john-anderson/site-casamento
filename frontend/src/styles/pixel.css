@@ -29,27 +29,6 @@
   );
 }
 
-/* Faixas duras de céu, sem gradiente suave: a paleta limitada faz o entardecer. */
-.dusk-sky {
-  background: linear-gradient(
-    var(--pm-sky-1) 0 38%,
-    color-mix(in oklab, var(--pm-sky-1), var(--pm-sky-2)) 38% 54%,
-    var(--pm-sky-2) 54% 70%,
-    color-mix(in oklab, var(--pm-sky-2), var(--pm-sky-3)) 70% 82%,
-    var(--pm-sky-3) 82% 92%,
-    var(--pm-sky-4) 92%
-  );
-}
-
-/* Serrilha de campina para separar seções: use em um elemento vazio com aria-hidden. */
-.meadow-edge {
-  height: 16px;
-  background:
-    conic-gradient(from 0deg at 8px 8px, var(--pm-meadow) 25%, transparent 0) 0 0 / 16px 16px
-      repeat-x,
-    linear-gradient(transparent 8px, var(--pm-meadow) 8px);
-}
-
 /* Espaço reservado enquanto o conteúdo carrega. */
 .skeleton {
   border-radius: var(--shape-card);
@@ -70,5 +49,7 @@
   width: 100%;
   max-width: var(--pm-page);
   margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 2.5rem);
+  /* Com o celular deitado, o recorte da câmera pede mais que o respiro normal. */
+  padding-inline: max(clamp(1rem, 4vw, 2.5rem), env(safe-area-inset-left))
+    max(clamp(1rem, 4vw, 2.5rem), env(safe-area-inset-right));
 }

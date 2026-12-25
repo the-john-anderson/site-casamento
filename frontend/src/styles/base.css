@@ -1,5 +1,5 @@
 html {
-  scroll-padding-top: calc(var(--pm-topbar-height) + 1rem);
+  scroll-padding-block: var(--pm-anchor-gap) calc(var(--pm-pills-bottom) + 1rem);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -40,8 +40,10 @@ summary,
   box-shadow: 0 0 0 3px var(--pm-ink);
 }
 
+/* Recebem foco só por código, para o leitor de tela seguir dali: não são controles. */
+main:focus,
 main:focus-visible,
-main:focus {
+:is(h1, h2, h3)[tabindex='-1']:focus-visible {
   outline: none;
   box-shadow: none;
 }

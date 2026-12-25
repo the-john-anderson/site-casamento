@@ -1,87 +1,91 @@
+/* Fundo da tela inteira: o texto fica no céu, e a cidade e os noivos, no terço de baixo. */
 :host {
+  position: absolute;
+  inset: 0;
   display: block;
+  overflow: hidden;
 }
 
 svg {
-  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
   width: 100%;
   height: 100%;
+  translate: -50%;
 }
 
-[data-tone='far'] {
-  fill: color-mix(in oklab, var(--pm-sky-1) 45%, var(--pm-sky-2));
-}
-[data-tone='near'] {
-  fill: color-mix(in oklab, var(--pm-meadow-dark) 55%, var(--pm-sky-1));
-}
-[data-tone='grass'] {
-  fill: var(--pm-meadow-dark);
-}
-[data-tone='leaf'] {
-  fill: var(--pm-meadow);
-}
-[data-tone='leafd'] {
-  fill: #23543a;
-}
-[data-tone='ink'] {
-  fill: var(--pm-ink);
-}
-[data-tone='trunk'],
-[data-tone='wood2'] {
-  fill: #6b3f2a;
-}
-[data-tone='wood'] {
-  fill: #8f5a38;
-}
-[data-tone='wood3'] {
-  fill: #b9793f;
-}
-[data-tone='inside'] {
-  fill: #59301f;
-}
-[data-tone='path'] {
-  fill: #c79a62;
-}
-[data-tone='pathd'] {
-  fill: #a2743f;
-}
-[data-tone='berry'] {
-  fill: #d9486f;
-}
-[data-tone='cream'] {
-  fill: var(--md-on-surface);
-}
-[data-tone='light'] {
-  fill: var(--md-on-tertiary-container);
-}
-[data-tone='gold'] {
-  fill: var(--md-primary);
-}
-[data-tone='blue'] {
-  fill: #4f6fc2;
-}
-[data-tone='hair1'] {
-  fill: #33264a;
-}
-[data-tone='hair2'] {
-  fill: #7a4326;
+/*
+ * A cena tem 540x216: com a largura em múltiplos de 540, cada pixel do desenho ocupa um número
+ * inteiro de pixels na tela. O que faltar de céu em cima é o fundo da própria tela de título.
+ */
+@supports (width: round(up, 1px, 1px)) {
+  svg {
+    width: max(round(up, 100vw, 540px), round(down, 100svh, 216px) * 2.5);
+    height: auto;
+    aspect-ratio: 5 / 2;
+  }
+
+  /* No celular em pé a altura toda mostraria só os noivos: em duas vezes aparece a cidade. */
+  @media (width < 40rem) and (orientation: portrait) {
+    svg {
+      width: 1080px;
+    }
+  }
+
+  @media (height < 34rem) {
+    svg {
+      width: max(round(up, 100vw, 540px), 1080px);
+    }
+  }
 }
 
-.shell {
-  fill: var(--pm-sky-4);
+/* Um pixel do desenho por passo: anda como em jogo antigo e a tela repinta poucas vezes por minuto. */
+.cloud {
+  animation: drift 68s steps(17, jump-none) infinite alternate;
 }
-.flame {
-  fill: var(--md-on-primary-container);
+
+@keyframes drift {
+  from {
+    transform: translateX(calc(var(--drift) * -8px));
+  }
+  to {
+    transform: translateX(calc(var(--drift) * 8px));
+  }
 }
+
 .glow {
-  fill: var(--md-primary);
-  opacity: 0.22;
+  opacity: 0.24;
   animation: flicker 2.4s steps(3, jump-none) infinite alternate;
   animation-delay: calc(var(--i) * -0.7s);
 }
 
 @keyframes flicker {
   to {
-    opacity: 0.44;
+    opacity: 0.4;
+  }
+}
+
+.blink {
+  opacity: 0;
+  animation: blink 5.3s step-end infinite;
+  animation-delay: calc(var(--i) * -2.1s);
+}
+
+@keyframes blink {
+  0%,
+  97% {
+    opacity: 0;
+  }
+  94% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud,
+  .glow,
+  .blink {
+    animation: none;
   }
 }

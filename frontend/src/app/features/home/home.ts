@@ -1,57 +1,55 @@
-import { ViewportScroller } from '@angular/common';
-import { afterNextRender, Component, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { afterNextRender, Component, DestroyRef, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
-import { focusHeading } from '../../core/platform/focus-heading';
+import { SectionScroller } from '../../core/stage/section-scroller';
+import { Stage } from '../../core/stage/stage';
 import { CatalogStore } from '../../core/state/catalog.store';
 import { Mural } from '../mural/mural';
 import { PressStart } from '../press-start/press-start';
-import { PressStartState } from '../press-start/press-start-state';
 import { ScrollWorld } from '../scroll-world/scroll-world';
 import { Shop } from '../shop/shop';
-import { linkedSection, scrollToSection } from './scroll-to-section';
+import { linkedSection } from './scroll-to-section';
 
 @Component({
   selector: 'app-home',
   imports: [Mural, PressStart, ScrollWorld, Shop],
   template: `
-    <app-press-start />
-    <div [attr.inert]="pressStart.blocking() ? '' : null">
-      <app-scroll-world />
-      <app-shop id="lojinha" />
+    <app-press-start (passed)="arrive()" />
+    <div [attr.inert]="stage.gateOpen() ? '' : null">
+      <app-scroll-world id="historia" />
       <app-mural id="mural" />
+      <app-shop id="lojinha" />
     </div>
   `,
   styles: `
-    app-shop,
-    app-mural {
+    /* As seções vão de borda a borda: chegam encostadas no topo, por trás das pílulas. */
+    app-scroll-world,
+    app-mural,
+    app-shop {
       display: block;
+      scroll-margin-top: calc(-1 * var(--pm-anchor-gap));
     }
   `,
 })
 export class Home {
-  protected readonly pressStart = inject(PressStartState);
+  protected readonly stage = inject(Stage);
+  private readonly route = inject(ActivatedRoute);
+  private readonly scroller = inject(SectionScroller);
 
   constructor() {
-    const route = inject(ActivatedRoute).snapshot;
-    // Com o Press Start já fechado, o convidado veio de dentro do site e o roteador cuida da rolagem.
-    const section = this.pressStart.open() ? linkedSection(route) : null;
-    const previousPage = inject(Router).currentNavigation()?.previousNavigation ?? null;
-    if (section !== null) {
-      this.pressStart.dismiss();
-    }
-    const scroller = inject(ViewportScroller);
     const catalog = inject(CatalogStore);
+    const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      const loaded = catalog.load();
-      if (section !== null) {
-        void scrollToSection(scroller, section, loaded);
-      }
-      // O link clicado sumiu com a página anterior e levou o foco junto.
-      const shop = document.getElementById('lojinha');
-      if (shop && previousPage !== null && route.fragment === 'lojinha') {
-        focusHeading(shop);
-      }
+      void catalog.load();
+      destroyRef.onDestroy(this.scroller.watch());
     });
+  }
+
+  /** Quem chegou por um link direto segue até a seção assim que a página fica livre. */
+  protected arrive(): void {
+    const section = linkedSection(this.route.snapshot);
+    if (section !== null) {
+      this.scroller.scrollToAnchor(section);
+    }
   }
 }

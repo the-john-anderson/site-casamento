@@ -28,6 +28,11 @@ ACCEPTED = [
     "Chegaram àquele ponto com amor",
     "te amo.de coração",
     "que festa.lol demais",
+    "vocês merecem.muitas felicidades",
+    "Que dia lindo.Laila estava linda",
+    "1.Amor 2.Paciência 3.Pizza",
+    "S.O.S. casamento",
+    "J.P. aprova",
 ]
 LINKS = [
     "http://x.y",
@@ -63,6 +68,14 @@ LINKS = [
     "acesse golpe.win",
     "acesse golpe.de",
     "acesse golpe.social!",
+    # Domínios que não estão em lista nenhuma do filtro, ou que são palavras no meio da frase.
+    "acesse golpe.casino",
+    "acesse golpe.casino agora",
+    "GOLPE.CASINO",
+    "acesse golpe.top agora",
+    "entra no golpe.fun hoje",
+    "golpe.poker, corre",
+    "oferta em loja-nova.sale já",
 ]
 HTML = ["<b>oi</b>", "</div>", "<!-- oi", "<img src=x onerror=alert(1)", "\uff1cscript\uff1e"]
 UNICODE_ABUSE = [
@@ -119,3 +132,8 @@ def test_normalises_whitespace() -> None:
 def test_rejects_visually_empty_text(text: str) -> None:
     with pytest.raises(InvalidInputError):
         _ = clean_message(text, max_length=280)
+
+
+@pytest.mark.parametrize("text", ["", "   ", "\n\n", "\t", "\u00a0"])
+def test_a_blank_nickname_counts_as_absent(text: str) -> None:
+    assert clean_nickname(text, max_length=40) is None

@@ -1,7 +1,6 @@
 """Canários: dados inconfundíveis entram por toda parte e não podem aparecer onde não devem."""
 
 import json
-import logging
 import re
 import sqlite3
 from contextlib import closing, contextmanager
@@ -16,14 +15,16 @@ from tests.access_tokens import access_token
 from tests.adversarial.production import (
     ASAAS_KEY,
     IDEMPOTENCY_SECRET,
+    QR_CODE,
     RESEND_KEY,
     WEBHOOK_TOKEN,
     Production,
     running_production,
 )
 from tests.adversarial.support import assert_problem, order_id_of, order_token_of
-from tests.factories import pix_payload
+from tests.factories import card_payment, pix_payload
 from tests.fake_http import errors, reply
+from tests.log_state import restored_logging
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -38,9 +39,14 @@ EMAIL: Final = "canario.fiscal@pagador-secreto.example"
 NAME: Final = "Zenobia Quintaneiro"
 HOLDER: Final = "ZENOBIA Q CANARIA"
 PHONE: Final = "11976543219"
+POSTAL_CODE: Final = "78945123"
+ADDRESS_NUMBER: Final = "9876B"
+CLIENT_IP: Final = "198.51.100.77"
+ELO_4_CARD: Final = "4011780000000006"
 
 NUMBERS: Final = (CPF, "864.135.792-00", CARD, "4539 5787 6362 1486")
-PERSONAL: Final = (EMAIL, "Zenobia", "ZENOBIA", "Quintaneiro", PHONE)
+BILLING_AND_IP: Final = (PHONE, POSTAL_CODE, ADDRESS_NUMBER, CLIENT_IP)
+PERSONAL: Final = (EMAIL, "Zenobia", "ZENOBIA", "Quintaneiro", *BILLING_AND_IP)
 # Sozinho, e não como pedaço de um id ou de um horário: três ou quatro dígitos aparecem em qualquer hexadecimal.
 LONE_CVV: Final = re.compile(rf"(?<![0-9A-Za-z.-]){CVV}(?![0-9A-Za-z-])")
 
@@ -49,21 +55,16 @@ PAYMENT: Final = {
     "method": "credit_card",
     "installments": 1,
     "card": {"holder_name": HOLDER, "number": CARD, "expiry_month": "05", "expiry_year": "2090", "cvv": CVV},
-    "billing": {"postal_code": "01001000", "address_number": "123", "phone": PHONE},
+    "billing": {"postal_code": POSTAL_CODE, "address_number": ADDRESS_NUMBER, "phone": PHONE},
 }
 
 
 @contextmanager
 def _verbose_logs() -> Generator[None]:
     """Até no nível mais falador os dados ficam de fora. Não é fixture: o stdout do `capsys` muda antes do teste."""
-    root = logging.getLogger()
-    handlers, level = root.handlers, root.level
-    configure_logging("DEBUG")
-    try:
+    with restored_logging():
+        configure_logging("DEBUG")
         yield
-    finally:
-        root.handlers = handlers
-        root.setLevel(level)
 
 
 def _assert_clean(text: str, *needles: str) -> None:
@@ -92,6 +93,10 @@ async def _broken_orders(shop: Production) -> list[httpx.Response]:
         order | {"lines": [{"item_id": "sofa-soneca", "amount": CARD}]},
         order | {"immortal_tier": CPF},
         order | {"message": f"{NAME} http://golpe.example/{CPF}"},
+        order | {"nickname": f"{EMAIL} http://golpe.example/{CARD}"},
+        order | {"immortal_tier": "none", "message": f"{NAME}, CPF {CPF}", "nickname": NAME},
+        order | {"privacy_version": CPF},
+        order | {"privacy_version": [CARD, EMAIL]},
         [CPF, CARD],
         CARD,
     ]
@@ -144,6 +149,7 @@ async def test_canaries_never_leave_their_cage(tmp_path: Path, capsys: pytest.Ca
 
 async def _release_canaries(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     async with running_production(tmp_path) as shop:
+        shop.client.headers["CF-Connecting-IP"] = CLIENT_IP
         created = await shop.order(payer=PAYER, payment=PAYMENT)
         assert created.status_code == 201
         order_id, token = order_id_of(created), order_token_of(created)
@@ -185,12 +191,12 @@ async def _release_canaries(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         _assert_clean(visible, *NUMBERS, *PERSONAL, *secrets[:-1])
     for response in admin:
         assert response.status_code == 200
-        _assert_clean(response.text, *NUMBERS, PHONE, HOLDER, *secrets)
+        _assert_clean(response.text, *NUMBERS, *BILLING_AND_IP, HOLDER, *secrets)
     for request in emails:
-        _assert_clean(request.content.decode(), *NUMBERS, PHONE, HOLDER, *secrets)
+        _assert_clean(request.content.decode(), *NUMBERS, *BILLING_AND_IP, HOLDER, *secrets)
 
     for name, raw in (*files.items(), *_raw_files(tmp_path).items()):
-        for needle in (*NUMBERS, PHONE, HOLDER, *secrets, "ccv", "cvv"):
+        for needle in (*NUMBERS, *BILLING_AND_IP, HOLDER, *secrets, "ccv", "cvv"):
             assert needle.encode() not in raw, f"{needle!r} em {name}"
     _assert_no_cell_has_the_cvv(tmp_path / "pokemart.db")
 
@@ -225,3 +231,82 @@ async def test_errors_name_the_field_without_repeating_what_was_sent(tmp_path: P
         assert "payer.cpf" in str(problem["errors"])
         assert "payer.email" in str(problem["errors"])
         assert CPF[:-1] not in str(problem)
+
+
+async def test_blank_nickname_never_leaks_civil_name_to_mural(tmp_path: Path) -> None:
+    async with running_production(tmp_path) as shop:
+        for nickname in (None, "", "   "):
+            created = await shop.order(payer=PAYER, nickname=nickname, message="Felicidades sem nome!")
+            assert created.status_code == 201
+            assert (await shop.webhook("PAYMENT_CONFIRMED", order_id_of(created))).status_code == 200
+            _ = await shop.next_email(), await shop.next_email()
+        public_mural = await shop.client.get("/api/mural")
+        admin_mural = await shop.client.get("/api/admin/mural", headers={"Cf-Access-Jwt-Assertion": access_token()})
+        for response in (public_mural, admin_mural):
+            assert response.status_code == 200
+            assert response.text.count('"nickname":"Anônimo"') == 3
+            _assert_clean(response.text, *NUMBERS, *PERSONAL)
+
+
+async def test_anonymization_erases_personal_bytes_from_db_and_wal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Os dados pessoais precisam sumir dos bytes reais do `.db` e do `-wal`, não só das queries SQL."""
+    nickname = "ApelidoCanarioUnico"
+    message = "RecadoCanarioSuperUnico"
+    qr_image = "QRIMAGE_CANARIO_SECRETO_XYZ"
+    qr_payload = "PIXCOPYPASTE_CANARIO_SECRETO_XYZ"
+    needles = (NAME, "Zenobia", "Quintaneiro", EMAIL, nickname, message, qr_image, qr_payload, CPF, CARD)
+
+    with _verbose_logs():
+        async with running_production(tmp_path) as shop:
+            shop.network.answers["qr_code"] = reply(200, QR_CODE | {"encodedImage": qr_image, "payload": qr_payload})
+            created = await shop.order(payer=PAYER, nickname=nickname, message=message)
+            assert created.status_code == 201
+            order_id = order_id_of(created)
+            cookies = created.headers.get_list("set-cookie")
+            assert len(cookies) == 1
+            attributes = [part.strip().lower() for part in cookies[0].split(";")]
+            assert {"httponly", "samesite=strict", "secure", f"path=/api/orders/{order_id}"} <= set(attributes)
+            assert (await shop.webhook("PAYMENT_CONFIRMED", order_id)).status_code == 200
+            _ = await shop.next_email(), await shop.next_email()
+
+            before = b"".join(_raw_files(tmp_path).values())
+            for stored_pii in (NAME, EMAIL, nickname, message, qr_image, qr_payload):
+                assert stored_pii.encode() in before, f"esperava {stored_pii!r} no banco antes de anonimizar"
+
+            erased = await shop.client.delete(
+                f"/api/admin/orders/{order_id}/personal-data",
+                headers={"Cf-Access-Jwt-Assertion": access_token()},
+            )
+            assert erased.status_code == 200, erased.text
+
+            while_open = _raw_files(tmp_path)
+            assert while_open.get("pokemart.db-wal", b"") == b""
+            for filename, raw in while_open.items():
+                for needle in needles:
+                    assert needle.encode() not in raw, f"{needle!r} ainda nos bytes de {filename} (aberto)"
+
+        for filename, raw in _raw_files(tmp_path).items():
+            for needle in needles:
+                assert needle.encode() not in raw, f"{needle!r} ainda nos bytes de {filename} (fechado)"
+
+    logs = capsys.readouterr().out
+    assert "order_anonymized" in logs
+    _assert_clean(logs, *needles)
+
+
+async def test_brand_installment_refusal_never_leaks_card_or_brand_policy(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with _verbose_logs():
+        async with running_production(tmp_path) as shop:
+            response = await shop.order(payer=PAYER, payment=card_payment(ELO_4_CARD, installments=13))
+            problem = assert_problem(response, 422, "installments-invalid")
+            assert ELO_4_CARD not in response.text
+            assert ELO_4_CARD[:6] not in response.text
+            assert "Visa" not in str(problem["detail"])
+            assert "Mastercard" not in str(problem["detail"])
+            assert shop.charges() == 0
+    logs = capsys.readouterr().out
+    _assert_clean(logs, ELO_4_CARD, *NUMBERS, *PERSONAL)

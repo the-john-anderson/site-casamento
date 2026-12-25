@@ -1,5 +1,7 @@
 import logging
+import re
 import time
+import unicodedata
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,6 +14,7 @@ from app.infra.logging import configure_logging, log_access
 from app.infra.redaction import redact, redact_field
 from app.infra.request_context import RequestContext, set_request_context, trace_id_from
 from tests.factories import VALID_CARD, VALID_CPF
+from tests.log_state import restored_logging
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,10 +37,12 @@ def _production(**changes: object) -> dict[str, object]:
         "email_from": "Lojinha <lojinha@loja.test>",
         "couple_emails": "john@example.com, laila@example.com",
         "admin_auth_mode": "cloudflare",
+        "admin_emails": "john@example.com",
         "cf_access_team_domain": "https://noivos.cloudflareaccess.com",
         "cf_access_aud": LONG_SECRET,
         "idempotency_secret": SecretStr(LONG_SECRET),
         "cookie_secure": True,
+        "trusted_proxies": "10.0.0.0/8",
     }
     return values | changes
 
@@ -48,10 +53,28 @@ def test_development_starts_without_configuration() -> None:
     assert settings.catalog_path.exists()
 
 
+def test_the_public_contact_is_optional(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O compose passa a variável vazia quando ninguém a preencheu."""
+    for name in ("POKEMART_SITE_URL", "POKEMART_CONTACT_EMAIL"):
+        monkeypatch.setenv(name, "")
+    settings = Settings()
+    assert (settings.site_url, settings.contact_email) == (None, None)
+    monkeypatch.setenv("POKEMART_SITE_URL", "http://localhost:8080/")
+    assert Settings().site_url == "http://localhost:8080"
+
+
 def test_production_accepts_a_complete_configuration() -> None:
-    settings = Settings.model_validate(_production(trusted_proxies="172.16.0.0/12, ::1"))
+    settings = Settings.model_validate(
+        _production(
+            trusted_proxies="172.16.0.0/12, ::1",
+            site_url="https://casamento.loja.test/",
+            contact_email="privacidade@loja.test",
+        )
+    )
     assert settings.is_production
     assert settings.couple_emails == ("john@example.com", "laila@example.com")
+    assert settings.site_url == "https://casamento.loja.test"
+    assert settings.contact_email == "privacidade@loja.test"
     assert len(settings.trusted_proxies) == 2
 
 
@@ -68,7 +91,14 @@ def test_production_accepts_a_complete_configuration() -> None:
         {"resend_api_key": SecretStr("")},
         {"cf_access_aud": None},
         {"couple_emails": ""},
+        # Vazio ou só com vírgulas: qualquer conta do Cloudflare Access viraria admin.
+        {"admin_emails": ""},
+        {"admin_emails": ","},
+        {"trusted_proxies": ""},
         {"asaas_base_url": "http://api.asaas.com"},
+        {"site_url": "http://casamento.loja.test"},
+        {"site_url": "https://casamento.loja.test/privacidade"},
+        {"contact_email": "invalido"},
         {"payment_max_installments": 22},
         {"trusted_proxies": "0.0.0.0/0"},
         {"trusted_proxies": "10.0.0.0/8, ::/0"},
@@ -170,6 +200,10 @@ def test_split_uses_exactly_one_value() -> None:
         ('"price": "30.00"', '"price": "29.99"'),
         ('"price": "30.00"', '"price": 30.0'),
         ('"id": "gold"', '"id": "legendary"'),
+        ('"id": "common"', '"id": "gold"'),
+        ('"price": "50.00"', '"price": "1.00"'),
+        ('"price": "100.00"', '"price": "50.00"'),
+        ('"sprite": "sofa-soneca"', '"sprite": "sofa-soneca.webp"'),
     ],
 )
 def test_catalog_refuses_inconsistent_files(tmp_path: Path, catalog: Catalog, old: str, new: str) -> None:
@@ -178,6 +212,19 @@ def test_catalog_refuses_inconsistent_files(tmp_path: Path, catalog: Catalog, ol
     assert old in original
     path = tmp_path / "catalog.json"
     _ = path.write_text(original.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        _ = load_catalog(path)
+
+
+def test_catalog_requires_paid_tiers_in_order(tmp_path: Path) -> None:
+    original = Settings().catalog_path.read_text(encoding="utf-8")
+    swapped = (
+        original.replace('"id": "common"', '"id": "__TMP__"')
+        .replace('"id": "gold"', '"id": "common"')
+        .replace('"id": "__TMP__"', '"id": "gold"')
+    )
+    path = tmp_path / "catalog.json"
+    _ = path.write_text(swapped, encoding="utf-8")
     with pytest.raises(ValidationError):
         _ = load_catalog(path)
 
@@ -212,6 +259,46 @@ def test_redaction_time_grows_with_the_text_and_not_with_its_square(piece: str) 
     assert time.process_time() - started < 5
 
 
+def test_a_path_full_of_digits_does_not_hold_the_server(capsys: pytest.CaptureFixture[str]) -> None:
+    """Nenhum pedaço destas sequências é um cartão, então nada interromperia a procura antes do fim."""
+    path = "/api/" + ("~" + "15" * 32) * 250
+    with restored_logging():
+        configure_logging("INFO")
+        started = time.process_time()
+        for _ in range(100):
+            log_access(method="GET", path=path, status=404, duration_ms=1.0, email=None)
+        assert time.process_time() - started < 1
+    logged = _objects.validate_json(capsys.readouterr().out.splitlines()[0])["path"]
+    assert isinstance(logged, str)
+    assert len(logged) < 300
+
+
+@pytest.mark.parametrize("secret", [VALID_CARD, "529.982.247-25", "4111 1111 1111 1111"])
+@pytest.mark.parametrize("cut", range(1, 18))
+def test_a_number_cut_by_the_path_limit_leaves_no_digits(
+    capsys: pytest.CaptureFixture[str], secret: str, cut: int
+) -> None:
+    padding = "/" + "a" * (255 - cut)
+    with restored_logging():
+        configure_logging("INFO")
+        log_access(method="GET", path=f"{padding}/{secret}/fim", status=404, duration_ms=1.0, email=None)
+    logged = str(_objects.validate_json(capsys.readouterr().out)["path"])
+    assert not re.search(r"\d", logged.replace("[REDACTED]", ""))
+
+
+def test_logs_never_carry_terminal_controls(capsys: pytest.CaptureFixture[str]) -> None:
+    hostile = "/api/\x7f\x9b2J\u200e\u202e\u2028\u2066\x1b[2J"
+    with restored_logging():
+        configure_logging("INFO")
+        log_access(method="GET", path=hostile, status=404, duration_ms=1.0, email=None)
+        logging.getLogger("app.teste").error("falhou %s", hostile)
+    access, error = capsys.readouterr().out.splitlines()
+    for line in (access, error):
+        assert not any(unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"} for char in line)
+    # O texto continua inteiro para quem lê o JSON.
+    assert _objects.validate_json(access)["path"] == hostile
+
+
 def test_redaction_keeps_harmless_values() -> None:
     order_id = "0198c0de-1234-7000-8000-123456789012"
     assert redact({"order_id": order_id, "n": 3, "ok": True, "none": None}) == {
@@ -221,14 +308,13 @@ def test_redaction_keeps_harmless_values() -> None:
         "none": None,
     }
     assert redact(int(VALID_CPF)) == "[REDACTED]"
-    assert redact_field("cardNumber", "x") == "[REDACTED]"
+    for sensitive in ("cardNumber", "nickname", "address_number", "client_ip", "remoteIp", "postal_code"):
+        assert redact_field(sensitive, "valor") == "[REDACTED]"
     assert redact(StorageError(f"falhou {VALID_CPF}")) == "falhou [REDACTED]"
 
 
 def test_logs_are_json_and_redacted(capsys: pytest.CaptureFixture[str]) -> None:
-    root = logging.getLogger()
-    previous = (root.handlers, root.level)
-    try:
+    with restored_logging():
         configure_logging("INFO")
         set_request_context(RequestContext(request_id="req-1", trace_id="a" * 32, path="/api/x", client_ip="::1"))
         error_info = StorageError(f"cpf {VALID_CPF}")
@@ -236,9 +322,6 @@ def test_logs_are_json_and_redacted(capsys: pytest.CaptureFixture[str]) -> None:
             "falhou", exc_info=error_info, extra={"payer_name": "Maria", "color_message": "x"}
         )
         log_access(method="GET", path="/api/x", status=200, duration_ms=1.5, email="noivos@example.com")
-    finally:
-        root.handlers, level = previous
-        root.setLevel(level)
     error, access = capsys.readouterr().out.strip().splitlines()
     assert VALID_CPF not in error
     assert "Maria" not in error

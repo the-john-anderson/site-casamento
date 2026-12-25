@@ -1,346 +1,617 @@
 :host {
-  --stage-height: calc(100lvh - var(--pm-topbar-height));
-  /* No celular a barra do navegador cobre a diferença entre a tela grande e a pequena. */
+  --day: linear-gradient(#2583e4 0 28%, #5cbaf8 28% 54%, #c4edff 54% 64%, #d4945a 64%);
   --browser-bar: calc(100lvh - 100svh);
-  --edge: max(1rem, env(safe-area-inset-bottom));
+  --safe-top: calc(var(--pm-pills-top) + max(0.5rem, env(safe-area-inset-top)));
+  --safe-bottom: calc(
+    var(--pm-pills-bottom) + var(--browser-bar) + max(0.75rem, env(safe-area-inset-bottom))
+  );
   display: block;
 }
 
 .track {
   position: relative;
-  height: calc(var(--stage-height) + 360svh);
+  height: 480lvh;
+  background: var(--md-surface);
 }
 
 .stage {
   position: sticky;
-  top: var(--pm-topbar-height);
-  height: var(--stage-height);
+  top: 0;
+  height: 100lvh;
   overflow: hidden;
-  background: var(--pm-sky-1);
+  background: var(--day);
 }
 
-canvas,
-img {
+.world-canvas,
+.still-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-canvas {
-  z-index: 1;
-}
-
-/* Até o primeiro desenho quem aparece é o <img> do frame 0, já no HTML pré-renderizado. */
-canvas:not([data-frame]) {
-  visibility: hidden;
-}
-
-img {
-  object-fit: cover;
+  top: 50%;
+  left: 50%;
+  display: block;
+  transform: translate3d(-50%, -50%, 0);
   image-rendering: pixelated;
 }
 
-.act:not(:first-of-type) picture {
+.world-canvas {
+  z-index: 1;
+}
+
+.acts,
+.act {
+  display: contents;
+}
+
+.still-backdrop {
   display: none;
 }
 
-/* Escurece o céu atrás do título, qualquer que seja a arte. */
-.stage::after {
-  content: '';
+/* Faixa superior do jogo: HUD à esquerda e pílula de pular à direita, sempre em uma linha. */
+.hud-bar {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(rgb(14 10 34 / 78%), rgb(14 10 34 / 40%) 38%, transparent 56%);
-  opacity: 0;
-  transition: opacity 400ms steps(5);
+  top: var(--safe-top);
+  right: clamp(0.5rem, 2.5vw, 1.5rem);
+  left: clamp(0.5rem, 2.5vw, 1.5rem);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
   pointer-events: none;
 }
 
-.stage[data-act='2']::after {
-  opacity: 1;
+.hud,
+.skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--pm-touch);
+  padding: 0.25rem clamp(0.55rem, 2vw, 0.875rem);
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: rgb(18 14 44 / 90%);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-1);
 }
 
-.caption {
-  position: absolute;
-  top: clamp(1rem, 6svh, 3.5rem);
-  left: 50%;
-  z-index: 2;
-  width: min(100% - 2rem, 34rem);
-  opacity: 0;
-  translate: -50% -1.25rem;
-  scale: 0.94;
-  transform-origin: 50% 0;
-  pointer-events: none;
+.hud-phase {
+  color: var(--md-primary);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.35rem);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hud-track {
+  position: relative;
+  display: block;
+  width: clamp(2.75rem, 12vw, 7.5rem);
+  height: 0.625rem;
+  overflow: hidden;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-xs);
+  background: var(--md-surface-container-highest);
+}
+
+.hud-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--md-primary) 0 70%, var(--md-tertiary) 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.skip {
+  font-family: var(--font-body);
+  font-size: clamp(0.75rem, 0.68rem + 0.3vw, 0.875rem);
+  font-weight: 600;
+  line-height: 1.1;
+  text-decoration: none;
+  pointer-events: auto;
   transition:
     opacity var(--motion-effects),
-    translate var(--motion-spatial),
-    scale var(--motion-spatial);
+    transform var(--motion-effects),
+    background-color var(--motion-effects-fast);
 }
 
-.stage[data-act='0'] [data-caption='0'],
-.stage[data-act='1'] [data-caption='1'],
-.stage[data-act='2'] [data-caption='2'] {
+.skip:hover {
+  background: var(--md-surface-container-high);
+}
+
+.skip-icon {
+  --icon-size: 0.8125rem;
+  color: var(--md-primary);
+}
+
+.stage[data-line='7'] .skip:not(:focus-visible) {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  pointer-events: none;
+}
+
+/* Caixas de diálogo RPG na base da tela: deixam céu, cidade, noivos e altar 100% livres. */
+.dialogue {
+  --slide: 22px;
+  --story-nav-offset: 3.625rem;
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--story-nav-offset));
+  left: 50%;
+  z-index: 3;
+  width: min(calc(100% - 1.25rem), 36rem);
+  opacity: 0;
+  transform: translate3d(-50%, 8px, 0);
+  pointer-events: none;
+  transition: opacity 110ms ease-out;
+}
+
+.stage[data-dir='back'] .dialogue {
+  --slide: -22px;
+}
+
+.dialogue.is-active {
   opacity: 1;
-  translate: -50% 0;
-  scale: 1;
+  transform: translate3d(-50%, 0, 0);
   pointer-events: auto;
 }
 
-.caption h2 {
-  margin-block: 0.375rem 0.25rem;
-  font-size: clamp(1.375rem, 1.1rem + 1.4vw, 1.875rem);
-  line-height: 1.1;
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-dir] .dialogue.is-active {
+    animation: pm-dialogue-in 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  }
+
+  .stage[data-dir] .dialogue.is-active .speaker {
+    animation: pm-speaker-pop 340ms ease-out both;
+  }
+
+  .speech[data-typing] .speech-typed::after {
+    content: ' ▾';
+    color: var(--md-tertiary-container);
+    animation: pm-cursor-blink 0.65s steps(2, jump-none) infinite;
+  }
 }
 
-.caption p {
-  text-wrap: pretty;
+@keyframes pm-dialogue-in {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--slide)), 4px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
 }
 
-.tag {
+@keyframes pm-speaker-pop {
+  0% {
+    box-shadow: 0 0 0 0 var(--md-primary);
+    transform: scale(0.94);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--md-primary);
+    transform: scale(1.03);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    transform: none;
+  }
+}
+
+@keyframes pm-cursor-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+.dialogue pm-pixel-frame {
+  --frame-padding: 0.625rem 0.9375rem;
+}
+
+.dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.speaker {
   display: inline-block;
-  padding: 0.125rem 0.625rem 0.1875rem;
+  padding: 0.0625rem 0.5rem 0.125rem;
   border-radius: var(--shape-chip);
   background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
   font-family: var(--font-display);
-  font-size: var(--text-body);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
 }
 
-.hint {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+.step-badge {
+  flex: none;
   color: var(--md-inverse-primary);
   font-family: var(--font-display);
-  font-size: var(--text-body);
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 
-.caret {
-  width: 14px;
-  height: 8px;
-  background: currentcolor;
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 25%,
-    85% 25%,
-    85% 50%,
-    70% 50%,
-    70% 75%,
-    57% 75%,
-    57% 100%,
-    43% 100%,
-    43% 75%,
-    30% 75%,
-    30% 50%,
-    15% 50%,
-    15% 25%,
-    0 25%
-  );
-  animation: nudge 0.8s steps(2, jump-none) infinite;
+.speech {
+  position: relative;
+  color: var(--md-inverse-on-surface);
+  font-size: clamp(0.9375rem, 0.88rem + 0.3vw, 1.05rem);
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
-@keyframes nudge {
-  to {
-    transform: translateY(4px);
-  }
+.speech-full {
+  display: block;
 }
 
+.speech-typed {
+  display: none;
+}
+
+/* Reserva a altura exata da fala para 0 CLS e mantém o texto acessível enquanto digita. */
+.speech[data-typing] .speech-full {
+  clip-path: inset(50%);
+}
+
+.speech[data-typing] .speech-typed {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* Placa final da Fase 3: título limpo no alto, templo-altar e noivos livres no meio, convite embaixo. */
 .finale {
   --names-on: 0;
-  --names-size: clamp(4.25rem, 2.6rem + 6.4vw, 7.5rem);
+  --names-size: clamp(2.15rem, 1.55rem + 2.6vw, 3.65rem);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
-  top: 0;
-  width: 100%;
-  height: calc(100% - var(--browser-bar));
-  padding: clamp(1.25rem, 5svh, 3rem) 1rem calc(var(--edge) + 0.5rem);
-  translate: -50% 0;
-  scale: 1;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 3.125rem) 1rem var(--safe-bottom);
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
   text-align: center;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-effects),
+    transform var(--motion-spatial-fast);
 }
 
-.stage[data-act='2'] .finale {
+.stage[data-line='7'] .finale {
   --names-on: 1;
+  opacity: 1;
+  transform: none;
+}
+
+.finale-plaque,
+.finale-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(100%, 38rem);
+  pointer-events: none;
+}
+
+.stage[data-line='7'] .finale-plaque,
+.stage[data-line='7'] .finale-invite {
+  pointer-events: auto;
+}
+
+.finale-plaque {
+  padding: 0.375rem 1.125rem 0.45rem;
+  border: 2px solid var(--md-primary);
+  border-radius: var(--shape-lg);
+  background: rgb(18 14 44 / 88%);
+  box-shadow: var(--elevation-2);
+}
+
+.stage-clear {
+  display: inline-block;
+  margin-bottom: 0.15rem;
+  padding: 0.1rem 0.65rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 0.88rem + 0.4vw, 1.2rem);
+  letter-spacing: 0.08em;
+  line-height: 1.05;
 }
 
 .date {
   display: inline-flex;
   align-items: center;
-  gap: 0.625rem;
-  margin-top: 1.25rem;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
   color: var(--md-on-surface);
-  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
-  line-height: 1.1;
-  text-shadow: 0 3px 0 var(--pm-ink);
+  font-size: clamp(1.1rem, 0.92rem + 0.8vw, 1.5rem);
+  line-height: 1.05;
+  text-shadow: 0 2px 0 var(--pm-ink);
 }
 
 .date pm-icon {
-  --icon-size: 1.25rem;
+  --icon-size: 0.9375rem;
   color: var(--md-tertiary);
+}
+
+.finale-invite {
+  gap: 0.5rem;
 }
 
 .lead {
-  margin: 0.875rem 0 auto;
-  padding: 0.25rem 1rem;
-  border-radius: var(--shape-chip);
-  background: rgb(14 10 34 / 84%);
-}
-
-.down {
-  rotate: 90deg;
-}
-
-.hud {
-  position: absolute;
-  bottom: calc(var(--browser-bar) + var(--edge));
-  left: 1rem;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: var(--pm-touch);
-  padding-inline: 0.625rem;
+  padding: 0.35rem 0.875rem;
   border: 2px solid var(--pm-ink);
-  border-radius: var(--shape-button);
-  background: rgb(14 10 34 / 84%);
-  transition: opacity var(--motion-effects);
-}
-
-.stage[data-act='2'] .hud {
-  opacity: 0;
-}
-
-.heart {
-  --icon-size: 1.25rem;
-  position: relative;
-  display: grid;
-  color: var(--md-outline-variant);
-}
-
-.full {
-  position: absolute;
-  inset: 0;
-  color: var(--md-tertiary);
-  clip-path: inset(calc((1 - var(--fill, 0)) * 100%) 0 0);
-}
-
-.skip {
-  position: fixed;
-  right: 1rem;
-  bottom: var(--edge);
-  z-index: var(--z-sticky);
-  border-color: var(--pm-ink);
-  background: rgb(14 10 34 / 84%);
+  border-radius: var(--shape-md);
+  background: rgb(18 14 44 / 92%);
   color: var(--md-on-surface);
-  padding-inline: 0.875rem;
-  box-shadow: none;
-  font-family: var(--font-body);
-  font-size: var(--text-body);
+  font-size: clamp(0.875rem, 0.82rem + 0.3vw, 0.975rem);
   font-weight: 500;
-  transition:
-    opacity var(--motion-effects),
-    visibility var(--motion-effects),
-    border-radius var(--motion-spatial-fast);
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
-.skip.is-away:not(:focus-visible),
-.track:has(.stage[data-act='2']) .skip:not(:focus-visible) {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.meadow-edge {
-  position: relative;
-  z-index: 1;
-  margin-top: -16px;
-}
-
-/* Celular deitado: a caixa de texto encolhe para não esconder a cena. */
-@media (height < 34rem) {
-  .caption:not(.finale) {
-    --frame-padding: 0.375rem 1rem 0.5rem;
-    top: 0.5rem;
+/* Tela larga: nomes e data em uma linha só, para a placa não tampar o coração do arco. */
+@media (min-width: 54rem) {
+  .finale {
+    --names-size: 2.5rem;
+    padding-top: calc(var(--safe-top) + 1rem);
   }
 
-  .caption h2 {
-    margin-block: 0.125rem 0;
-    font-size: 1.25rem;
+  .finale h1 {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+  }
+}
+
+/* Celular em pé: aproxima a barra de comandos do dock inferior para os pés ficarem sempre livres. */
+@media (orientation: portrait) {
+  :host {
+    --safe-bottom: calc(var(--pm-pills-bottom) + var(--browser-bar) + env(safe-area-inset-bottom));
+  }
+}
+
+/* Celular em pé curto (ex.: 320×568): comprime fala e placa final para os noivos ficarem inteiros. */
+@media (height < 40rem) and (orientation: portrait) {
+  :host {
+    --safe-bottom: calc(
+      var(--pm-pills-bottom) - 0.125rem + var(--browser-bar) + env(safe-area-inset-bottom)
+    );
   }
 
-  .tag,
-  .hint {
+  .dialogue {
+    --story-nav-offset: 2.45rem;
+  }
+
+  .dialogue pm-pixel-frame {
+    --frame-padding: 0.25rem 0.55rem;
+  }
+
+  .dialogue-head {
+    margin-bottom: 0.0625rem;
+  }
+
+  .speaker {
+    font-size: 0.8125rem;
+  }
+
+  .step-badge {
+    font-size: 0.85rem;
+  }
+
+  .speech {
+    font-size: 0.78125rem;
+    line-height: 1.18;
+  }
+
+  .lead {
     display: none;
   }
 
   .finale {
-    --names-size: clamp(2.75rem, 14svh, 4.5rem);
-    padding-top: 0.5rem;
+    --names-size: 1.85rem;
+    padding-top: calc(var(--safe-top) + 2.75rem);
   }
 
-  .date,
-  .lead {
-    margin-top: 0.625rem;
-  }
-
-  /* No meio, o botão taparia os noivos. */
-  .finale a {
-    align-self: flex-end;
+  .finale-plaque {
+    padding: 0.25rem 0.75rem 0.3rem;
   }
 }
 
-/* Sem movimento ou sem JavaScript: a mesma história em três cenas paradas, uma após a outra. */
-@media (prefers-reduced-motion: reduce), (scripting: none) {
+/* Tela baixa (celular deitado): comprime placa e caixa para manter o altar e os noivos inteiros. */
+@media (height < 34rem) {
+  .dialogue pm-pixel-frame {
+    --frame-padding: 0.3rem 0.7rem;
+  }
+
+  .lead {
+    display: none;
+  }
+
+  .finale {
+    --names-size: clamp(1.85rem, 8.5svh, 2.75rem);
+    padding-top: var(--safe-top);
+  }
+
+  .finale-plaque {
+    padding: 0.2rem 0.75rem 0.3rem;
+  }
+}
+
+/* Celular deitado: fala enxuta sob os noivos; no fim, placa e convite vão para os lados. */
+@media (height < 34rem) and (orientation: landscape) {
+  :host {
+    --safe-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  }
+
+  .dialogue {
+    --story-nav-offset: 2.45rem;
+    width: min(calc(100% - 1.25rem), 44rem);
+  }
+
+  .dialogue-head {
+    margin-bottom: 0.0625rem;
+  }
+
+  .speaker {
+    font-size: 0.85rem;
+  }
+
+  .step-badge {
+    font-size: 0.875rem;
+  }
+
+  .speech {
+    font-size: 0.8125rem;
+    line-height: 1.18;
+  }
+
+  .finale {
+    flex-direction: row;
+    gap: 11rem;
+  }
+
+  .finale-plaque,
+  .finale-invite {
+    flex: 1 1 0;
+  }
+
+  .finale-invite {
+    align-items: flex-end;
+  }
+}
+
+/*
+ * Movimento reduzido, sem JavaScript ou com 400% de zoom: três cenas paradas e desimpedidas, com
+ * todos os textos.
+ */
+@media (prefers-reduced-motion: reduce), (scripting: none), ((height < 20rem) and (width < 35rem)) {
   .track {
-    --scene-height: min(var(--stage-height) - var(--browser-bar), 44rem);
     height: auto;
   }
 
   .stage {
     position: static;
     height: auto;
+    overflow: visible;
+    background: var(--md-surface);
   }
 
-  /* Presa ao pé da primeira cena: fixa na tela, a pílula cobriria o botão do altar. */
-  .skip {
-    position: absolute;
-    top: calc(var(--scene-height) - var(--pm-touch) - var(--edge));
-    bottom: auto;
-  }
-
-  canvas,
+  .world-canvas,
   .hud,
-  .hint,
-  .stage::after {
+  .step-badge {
     display: none;
+  }
+
+  .hud-bar {
+    position: relative;
+    top: 0;
+    right: auto;
+    left: auto;
+    justify-content: flex-end;
+    padding: var(--safe-top) 1rem 0.75rem;
+    background: #2583e4;
+  }
+
+  .stage[data-line='7'] .skip:not(:focus-visible) {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .acts {
+    display: flex;
+    flex-direction: column;
   }
 
   .act {
     position: relative;
-    height: var(--scene-height);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0 1.5rem;
+    border-bottom: 4px solid var(--pm-ink);
+    background: var(--md-surface);
+  }
+
+  .act[data-act-phase='3'] {
+    border-bottom: 0;
+  }
+
+  /* A ilustração ocupa o topo inteiro da cena sem nenhuma caixa cobrindo o casal. */
+  .still-backdrop {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: clamp(15rem, 56vw, 88svh);
     overflow: hidden;
     border-bottom: 4px solid var(--pm-ink);
   }
 
-  .act:not(:first-of-type) picture {
-    display: block;
+  .act[data-act-phase='1'] .still-backdrop {
+    background: var(--day);
   }
 
-  .stage .caption {
+  .act[data-act-phase='2'] .still-backdrop {
+    background: linear-gradient(
+      #2b1b5a 0 22%,
+      #6a3390 22% 40%,
+      #bd4a82 40% 56%,
+      #f5745a 56% 68%,
+      #a86454 68%
+    );
+  }
+
+  .act[data-act-phase='3'] .still-backdrop {
+    border-bottom: 0;
+    background: linear-gradient(#120e2c 0 36%, #2b1f58 36% 64%, #463a78 64% 94%, #1c1838 94%);
+  }
+
+  /* Sem canvas (sem JavaScript), os noivos em SVG ficam de pé na praça. */
+  .still-couple {
+    position: absolute;
+    bottom: 18%;
+    left: 50%;
+    width: min(46%, 20rem);
+    transform: translateX(-50%);
+  }
+
+  .stage[data-line] .dialogue[data-line] {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: min(calc(100% - 1.5rem), 38rem);
     opacity: 1;
-    translate: -50% 0;
-    scale: 1;
+    transform: none;
+    animation: none;
     pointer-events: auto;
   }
 
-  .stage .finale {
+  .stage[data-line] .finale {
     --names-on: 1;
-    height: 100%;
-    background: linear-gradient(rgb(14 10 34 / 78%), rgb(14 10 34 / 40%) 38%, transparent 56%);
+    position: relative;
+    inset: auto;
+    gap: 1rem;
+    width: min(calc(100% - 1.5rem), 38rem);
+    padding: 0.25rem 0 0;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .stage[data-line] .finale-plaque,
+  .stage[data-line] .finale-invite {
+    pointer-events: auto;
   }
 }

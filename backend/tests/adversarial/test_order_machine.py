@@ -22,7 +22,15 @@ from hypothesis.stateful import (
 )
 
 from app.application.mural import MuralService
-from app.domain.models import EmailKind, ImmortalTier, OrderStatus, PaymentEvent, PaymentEventKind
+from app.domain.errors import OrderPendingError
+from app.domain.models import (
+    ANONYMOUS_NICKNAME,
+    EmailKind,
+    ImmortalTier,
+    OrderStatus,
+    PaymentEvent,
+    PaymentEventKind,
+)
 from app.domain.money import CENT
 from app.infra.catalog import load_catalog
 from app.infra.config import Settings
@@ -50,6 +58,8 @@ class Expected:
     status: OrderStatus = OrderStatus.PENDING
     times_paid: int = 0
     hidden: bool = False
+    anonymized_at: datetime | None = None
+    emails: frozenset[EmailKind] = frozenset()
 
     def apply(self, kind: PaymentEventKind, *, right_value: bool) -> bool:
         before = self.status
@@ -58,11 +68,18 @@ class Expected:
         elif kind is PaymentEventKind.PAID and right_value and before not in {OrderStatus.PAID, OrderStatus.REFUNDED}:
             self.status = OrderStatus.PAID
             self.times_paid += 1
+            # Sem os dados do convidado, só o casal é avisado.
+            self.emails = frozenset({EmailKind.COUPLE_ALERT} if self.anonymized_at else EmailKind)
         elif kind is PaymentEventKind.EXPIRED and before is OrderStatus.PENDING:
             self.status = OrderStatus.EXPIRED
         elif kind is PaymentEventKind.DECLINED and before is OrderStatus.PENDING:
             self.status = OrderStatus.DECLINED
         return self.status is not before
+
+    @property
+    def in_mural(self) -> bool:
+        has_message = self.order.message is not None and self.anonymized_at is None
+        return self.status is OrderStatus.PAID and has_message and not self.hidden
 
 
 @dataclass
@@ -96,13 +113,16 @@ class OrderMachine(RuleBasedStateMachine):
 
     @rule(
         target=placed,
-        message=st.sampled_from(["Felicidades!", None]),
         tier=st.sampled_from(ImmortalTier),
+        nickname=st.sampled_from(["Tia do Pavê", None]),
         installments=st.sampled_from([0, 1, 3, 7]),
     )
-    def place_order(self, message: str | None, tier: ImmortalTier, installments: int) -> OrderId:
+    def place_order(self, tier: ImmortalTier, nickname: str | None, installments: int) -> OrderId:
+        has_message = tier is not ImmortalTier.NONE
         command = PlaceOrderFactory.build(
-            message=message, immortal_tier=tier if message is not None else ImmortalTier.NONE
+            immortal_tier=tier,
+            message="Felicidades!" if has_message else None,
+            nickname=nickname if has_message else None,
         )
         if installments:
             payment = CardPaymentFactory.build(installments=installments)
@@ -158,6 +178,19 @@ class OrderMachine(RuleBasedStateMachine):
                 _ = self.run(self.mural.set_hidden(entry.id, hidden=hidden))
                 self.book.orders[order_id].hidden = hidden
 
+    @rule(order_id=placed)
+    def anonymize(self, order_id: OrderId) -> None:
+        expected = self.book.orders[order_id]
+        if expected.status is OrderStatus.PENDING:
+            with pytest.raises(OrderPendingError):
+                _ = self.run(self.world.admin.anonymize(order_id))
+            return
+        erased = self.run(self.world.admin.anonymize(order_id))
+        assert erased.anonymized_at is not None
+        if expected.anonymized_at is None:
+            expected.anonymized_at, expected.emails = erased.anonymized_at, frozenset()
+        assert erased.anonymized_at == expected.anonymized_at
+
     @invariant()
     def statuses_match_the_model(self) -> None:
         for order_id, expected in self.book.orders.items():
@@ -167,6 +200,22 @@ class OrderMachine(RuleBasedStateMachine):
             assert expected.times_paid <= 1
             assert (stored.paid_at is not None) is (expected.times_paid == 1)
             assert stored.total == expected.order.total
+            assert stored.lines == expected.order.lines
+            assert stored.gateway_payment_id == expected.order.gateway_payment_id
+
+    @invariant()
+    def only_the_anonymized_orders_lose_their_data(self) -> None:
+        for order_id, expected in self.book.orders.items():
+            stored = self.run(self.world.orders.get(order_id))
+            assert stored is not None
+            assert stored.anonymized_at == expected.anonymized_at
+            texts = (stored.payer_name, stored.payer_email, stored.nickname, stored.message, stored.pix)
+            order = expected.order
+            # O código Pix só fica guardado enquanto o pedido espera o pagamento.
+            pix = order.pix if stored.status is OrderStatus.PENDING else None
+            original = (order.payer_name, order.payer_email, order.nickname, order.message, pix)
+            assert texts == (original if expected.anonymized_at is None else (None,) * len(original))
+            assert bool(self.run(self.world.orders.token_hashes(order_id))) is (expected.anonymized_at is None)
 
     @invariant()
     def emails_are_queued_once_per_payment(self) -> None:
@@ -174,23 +223,24 @@ class OrderMachine(RuleBasedStateMachine):
             return
         later = datetime.now(UTC) + timedelta(minutes=1)
         due = self.run(self.world.outbox.due_emails(now=later, limit=1000))
-        paid = [order_id for order_id, expected in self.book.orders.items() if expected.times_paid]
         queued = sorted((str(email.order_id), email.kind) for email in due)
-        assert queued == sorted((str(order_id), kind) for order_id in paid for kind in EmailKind)
+        assert queued == sorted(
+            (str(order_id), kind) for order_id, expected in self.book.orders.items() for kind in expected.emails
+        )
 
     @invariant()
     def mural_shows_only_paid_visible_messages(self) -> None:
         if not self.book.orders:
             return
         page = self.run(MuralService(self.mural).public_page(before=None, limit=_LISTING_LIMIT))
-        visible = [
-            expected
+        signed = sorted(
+            (expected.order.immortal_tier.value, expected.order.nickname or ANONYMOUS_NICKNAME)
             for expected in self.book.orders.values()
-            if expected.status is OrderStatus.PAID and expected.order.message is not None and not expected.hidden
-        ]
-        immortal = [expected for expected in visible if expected.order.immortal_tier is not ImmortalTier.NONE]
-        assert len(page.hall_of_fame) == len(immortal)
-        assert len(page.entries) == len(visible) - len(immortal)
+            if expected.in_mural
+        )
+        assert sorted((entry.tier.value, entry.nickname) for entry in (*page.hall_of_fame, *page.entries)) == signed
+        assert {entry.tier for entry in page.hall_of_fame} <= {ImmortalTier.GOLD, ImmortalTier.LEGENDARY}
+        assert {entry.tier for entry in page.entries} <= {ImmortalTier.COMMON}
 
     @invariant()
     def totals_count_only_paid_orders(self) -> None:

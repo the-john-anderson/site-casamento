@@ -1,13 +1,17 @@
+/* Folga interna para sombra de hover (--elevation-3) e foco nunca cortarem com contain: paint. */
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  padding: 4px 10px 24px;
+  contain: layout style paint;
 }
 
 .card {
   --card-padding: 0;
   display: grid;
-  grid-template-columns: 7.5rem 1fr;
-  height: 100%;
+  flex: 1;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -37,6 +41,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
+  min-width: 0;
   padding: 0.875rem 1rem 1.125rem;
 }
 
@@ -48,6 +53,7 @@ h4 {
 /* Etiqueta de papel com furo. */
 .price {
   position: relative;
+  max-width: 100%;
   padding: 0.125rem 0.625rem 0.125rem 1.375rem;
   border: 2px solid var(--pm-ink);
   border-radius: 0.75rem 0.25rem 0.25rem 0.75rem;
@@ -80,7 +86,7 @@ h4 {
 
 @media (width >= 40rem) {
   .card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 
@@ -96,18 +102,12 @@ h4 {
   }
 
   h4 {
+    order: 0;
     font-size: var(--text-title);
   }
 
   .price {
-    margin-top: -2.25rem;
-  }
-
-  h4 {
-    order: 0;
-  }
-
-  .price {
     order: -1;
+    margin-top: -2.25rem;
   }
 }

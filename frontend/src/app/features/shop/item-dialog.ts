@@ -7,6 +7,7 @@ import {
   model,
   output,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import { type CatalogItem } from '../../core/api/models';
@@ -17,6 +18,7 @@ import { MochilaStore } from '../../core/state/mochila.store';
 import { Button, Dialog, Icon } from '../../shared';
 import { AmountPicker } from './amount-picker';
 import { AmountState } from './amount-state';
+import { OWN_SOUNDS } from '../../core/audio/own-sounds';
 
 export interface ItemPlaced {
   readonly item: CatalogItem;
@@ -33,8 +35,14 @@ interface Session {
 @Component({
   selector: 'app-item-dialog',
   imports: [AmountPicker, Button, Dialog, Icon],
+  viewProviders: [OWN_SOUNDS],
   template: `
-    <pm-dialog variant="sheet" [heading]="session()?.item?.name ?? ''" [(open)]="open">
+    <pm-dialog
+      variant="sheet"
+      [heading]="session()?.item?.name ?? ''"
+      [open]="open()"
+      (openChange)="dismiss()"
+    >
       @if (session(); as current) {
         <app-amount-picker [item]="current.item" [state]="current.amount" [chips]="chips()" />
       }
@@ -79,6 +87,7 @@ export class ItemDialog {
   private readonly catalog = inject(CatalogStore);
   private readonly mochila = inject(MochilaStore);
   private readonly audio = inject(AudioService);
+  private readonly picker = viewChild(AmountPicker);
 
   protected readonly chips = computed(() => this.catalog.catalog()?.chips ?? []);
   /** Uma escolha nova a cada abertura; ao fechar, a última fica para a animação de saída. */
@@ -89,6 +98,12 @@ export class ItemDialog {
   });
   protected readonly problem = linkedSignal({ source: this.session, computation: () => '' });
 
+  /** Só dispara quando o convidado fecha (X, Esc ou toque fora), nunca depois de confirmar. */
+  protected dismiss(): void {
+    this.audio.play('back');
+    this.open.set(false);
+  }
+
   protected confirm(): void {
     const session = this.session();
     if (!session) {
@@ -96,6 +111,7 @@ export class ItemDialog {
     }
     session.amount.commitText();
     if (!session.amount.valid()) {
+      this.picker()?.focusAmount();
       return;
     }
     const { item, amount } = session;
@@ -108,7 +124,7 @@ export class ItemDialog {
       this.problem.set('Com este valor a Mochila passa do máximo por pedido. Diminua um pouco.');
       return;
     }
-    this.audio.playAddToBag();
+    this.audio.play('add-to-bag');
     this.open.set(false);
     this.placed.emit({ item, updated: result === 'updated' });
   }

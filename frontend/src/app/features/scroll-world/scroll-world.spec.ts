@@ -1,198 +1,378 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+
+import { type MockInstance } from 'vitest';
 
 import { AudioService } from '../../core/audio/audio-service';
 import { SilentAudio } from '../../core/audio/silent-audio';
+import { SectionScroller } from '../../core/stage/section-scroller';
+import { Stage } from '../../core/stage/stage';
 import { Motion } from '../../shared';
 import { type ScrollEngineOptions } from './scroll-engine';
 import { ScrollWorld } from './scroll-world';
-
-const observers: { notify: IntersectionObserverCallback; target: Element | null }[] = [];
-
-class FakeIntersectionObserver {
-  private readonly entry;
-
-  constructor(notify: IntersectionObserverCallback) {
-    this.entry = { notify, target: null as Element | null };
-    observers.push(this.entry);
-  }
-
-  observe(target: Element): void {
-    this.entry.target = target;
-  }
-
-  disconnect(): void {
-    this.entry.target = null;
-  }
-}
-
-class FakeResizeObserver {
-  observe = vi.fn();
-  disconnect = vi.fn();
-}
+import { FakeObservers, stubCanvas } from './testing/fake-canvas';
 
 describe('ScrollWorld', () => {
   let fixture: ComponentFixture<ScrollWorld>;
   let root: HTMLElement;
+  let observers: FakeObservers;
+  let play: MockInstance<AudioService['play']>;
+  const reduced = signal(false);
 
   function create(): void {
-    TestBed.configureTestingModule({
-      providers: [{ provide: AudioService, useExisting: SilentAudio }],
-    });
     fixture = TestBed.createComponent(ScrollWorld);
     root = fixture.nativeElement as HTMLElement;
     document.body.append(root);
     TestBed.tick();
   }
 
-  function link(testId: string): HTMLAnchorElement {
-    const found = root.querySelector<HTMLAnchorElement>(`[data-testid="${testId}"]`);
+  function byTestId(testId: string): HTMLElement {
+    const found = root.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
     if (!found) {
       throw new Error(`Não achei ${testId}`);
     }
     return found;
   }
 
-  function options(): ScrollEngineOptions {
-    const { engine } = fixture.componentInstance as unknown as {
-      engine: { options: ScrollEngineOptions } | null;
-    };
-    if (!engine) {
-      throw new Error('Motor não iniciado');
-    }
-    return engine.options;
+  interface EngineInside {
+    options: ScrollEngineOptions;
+    paused: boolean;
+    scrollToProgress: (progress: number) => void;
+    glideToProgress: (progress: number, onDone?: () => void) => void;
+    cancelGlide: () => void;
+    isStageInteractive: () => boolean;
+  }
+
+  function engine(): EngineInside | null {
+    return (fixture.componentInstance as unknown as { engine: EngineInside | null }).engine;
+  }
+
+  function scrollStory(progress: number): void {
+    engine()?.options.onProgress(progress);
+    TestBed.tick();
+  }
+
+  function addMural(): HTMLElement {
+    const mural = document.createElement('section');
+    mural.id = 'mural';
+    mural.append(document.createElement('h2'));
+    document.body.append(mural);
+    return mural;
   }
 
   beforeEach(() => {
-    observers.length = 0;
-    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('sem rede'))),
-    );
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    Element.prototype.scrollIntoView = vi.fn();
+    reduced.set(false);
+    observers = new FakeObservers();
+    observers.install();
+    stubCanvas();
+    vi.stubGlobal('scrollTo', vi.fn());
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AudioService, useExisting: SilentAudio }],
+    });
+    vi.spyOn(TestBed.inject(Motion), 'enabled').mockImplementation(() => !reduced());
+    const audio: AudioService = TestBed.inject(AudioService);
+    play = vi.spyOn(audio, 'play');
   });
 
   afterEach(() => {
+    fixture.destroy();
     document.body.replaceChildren();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('já traz o frame 0 e a história inteira como texto', () => {
+  it('traz a história inteira como texto, com o título do casal no h1', () => {
     create();
-    const cover = root.querySelector('img');
-    expect(cover?.getAttribute('src')).toBe('/assets/scroll-world/frame_000.webp');
-    expect(cover?.getAttribute('fetchpriority')).toBe('high');
-    expect(root.querySelector('h1')?.textContent).toContain('John & Laila • 29 de Maio de 2027');
-    expect(root.querySelectorAll('h2')).toHaveLength(2);
-  });
-
-  it('acompanha o frame sem passar pelo Angular', () => {
-    create();
-    const { onFrame, stage } = options();
-    const hearts = root.querySelectorAll<HTMLElement>('.heart');
-    onFrame(35.5);
-    expect(stage.dataset['act']).toBe('1');
-    expect([...hearts].map((heart) => heart.style.getPropertyValue('--fill'))).toEqual([
-      '1',
-      '0.5',
-      '',
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+    expect(root.querySelector('h1')?.textContent).toContain(
+      'John & Laila • 29 de Maio de 2027 — STAGE CLEAR!',
+    );
+    expect([...root.querySelectorAll('h2')].map((title) => title.textContent.trim())).toEqual([
+      'FASE 1-1: Praça da Vila do Sim',
+      'FASE 1-2: Mirante do Pôr do Sol',
+      'FASE 1-3: Altar das Estrelas',
     ]);
-    onFrame(71);
-    expect(stage.dataset['act']).toBe('2');
+    expect(root.querySelectorAll('.speech')).toHaveLength(7);
+    expect(byTestId('world-canvas').getAttribute('aria-hidden')).toBe('true');
+    expect(byTestId('hud').getAttribute('aria-hidden')).toBe('true');
+    expect(byTestId('world').getAttribute('data-phase')).toBe('1');
   });
 
-  it('com movimento reduzido não liga o motor, e liga se a preferência mudar', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: AudioService, useExisting: SilentAudio }],
-    });
+  it('mostra uma fala por vez e enche a barra só com transform', () => {
+    create();
+    const stage = root.querySelector<HTMLElement>('.stage');
+    scrollStory(0);
+    expect(stage?.dataset['line']).toBe('0');
+    scrollStory(0.5);
+    expect(stage?.dataset['line']).toBe('4');
+    expect(root.querySelector<HTMLElement>('.hud-fill')?.style.transform).toBe('scaleX(0.5)');
+    scrollStory(1);
+    expect(stage?.dataset['line']).toBe('7');
+  });
+
+  it('avisa a fase no quadro da página e toca só ao avançar', () => {
+    create();
+    const phase = TestBed.inject(Stage).phase;
+    scrollStory(0);
+    scrollStory(0.4);
+    expect(phase()).toBe(2);
+    expect(byTestId('world').getAttribute('data-phase')).toBe('2');
+    expect(byTestId('hud').textContent).toContain('FASE 1-2');
+    scrollStory(0.41);
+    expect(play.mock.calls).toEqual([['phase']]);
+    scrollStory(0.2);
+    expect(phase()).toBe(1);
+    expect(play).toHaveBeenCalledTimes(1);
+    scrollStory(0.5);
+    scrollStory(0.7);
+    expect(phase()).toBe(3);
+    expect(play).toHaveBeenCalledTimes(3);
+  });
+
+  it('não toca ao abrir no meio da história nem ao pular para o fim', () => {
+    create();
+    scrollStory(0.5);
+    expect(TestBed.inject(Stage).phase()).toBe(2);
+    scrollStory(1);
+    expect(TestBed.inject(Stage).phase()).toBe(3);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('não toca as fases que uma pílula atravessa no caminho', () => {
+    create();
+    const gliding = vi.spyOn(TestBed.inject(SectionScroller), 'gliding', 'get');
+    gliding.mockReturnValue(true);
+    scrollStory(0);
+    scrollStory(0.4);
+    scrollStory(0.7);
+    expect(play).not.toHaveBeenCalled();
+    gliding.mockReturnValue(false);
+    scrollStory(0.5);
+    scrollStory(0.72);
+    expect(play.mock.calls).toEqual([['phase']]);
+  });
+
+  it('ao sair da página devolve a fase ao começo, para a trilha recomeçar da praça', () => {
+    create();
+    scrollStory(0.9);
+    const { phase } = TestBed.inject(Stage);
+    expect(phase()).toBe(3);
+    fixture.destroy();
+    expect(phase()).toBe(1);
+    create();
+    expect(byTestId('world').getAttribute('data-phase')).toBe('1');
+  });
+
+  it('pausar as animações vale para a cena em curso e para a próxima', () => {
     const motion = TestBed.inject(Motion);
-    const reduced = signal(true);
-    vi.spyOn(motion, 'enabled').mockImplementation(() => !reduced());
-    fixture = TestBed.createComponent(ScrollWorld);
+    create();
+    expect(engine()?.paused).toBe(false);
+    motion.togglePaused();
     TestBed.tick();
-    expect(options).toThrow('Motor não iniciado');
-    expect(fetch).not.toHaveBeenCalled();
+    expect(engine()?.paused).toBe(true);
+    reduced.set(true);
+    TestBed.tick();
+    reduced.set(false);
+    TestBed.tick();
+    expect(engine()?.paused).toBe(true);
+    motion.togglePaused();
+  });
+
+  it('com 400% de zoom mostra as cenas paradas, com o texto todo à vista', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('height < 20rem'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    create();
+    expect(engine()).toBeNull();
+  });
+
+  it('com movimento reduzido pinta três cenas paradas, e volta a andar se a preferência mudar', () => {
+    reduced.set(true);
+    create();
+    expect(engine()).toBeNull();
+    observers.resized();
+    const stills = [...root.querySelectorAll<HTMLCanvasElement>('.still-canvas')];
+    expect(stills).toHaveLength(3);
+    const act = root.querySelector('[data-act-phase="2"]');
+    if (act) {
+      observers.intersect(act, true);
+    }
+    expect(TestBed.inject(Stage).phase()).toBe(2);
 
     reduced.set(false);
     TestBed.tick();
-    const { canvas } = options();
-    canvas.width = 300;
-
-    reduced.set(true);
-    TestBed.tick();
-    expect(options).toThrow('Motor não iniciado');
-    expect(canvas.width).toBe(0);
+    expect(engine()).not.toBeNull();
+    expect(stills.map(({ width }) => width)).toEqual([0, 0, 0]);
   });
 
-  it('pula para a lojinha levando a rolagem e o foco', () => {
+  it('com JavaScript os noivos em SVG dão lugar ao canvas', () => {
     create();
-    const shop = document.createElement('section');
-    shop.id = 'lojinha';
-    shop.append(document.createElement('h2'));
-    document.body.append(shop);
-    for (const testId of ['skip-to-shop', 'enter-shop']) {
-      link(testId).click();
-      expect(document.activeElement).toBe(shop.querySelector('h2'));
+    expect(root.querySelector('pm-couple')).toBeNull();
+  });
+
+  it('pula para o mural levando a rolagem, o foco e o endereço', async () => {
+    create();
+    const mural = addMural();
+    for (const testId of ['skip-story', 'enter-mural']) {
+      const link = byTestId(testId);
+      expect(link.getAttribute('href')).toBe('/#mural');
+      link.click();
+      expect(document.activeElement).toBe(mural.querySelector('h2'));
     }
-    expect(shop.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(window.scrollTo).toHaveBeenCalledTimes(2);
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/#mural');
   });
 
-  it('com Ctrl segue como link comum', () => {
+  it('chegar pelo teclado ao botão do altar leva a história até ele', () => {
     create();
-    const shop = document.createElement('section');
-    shop.id = 'lojinha';
-    document.body.append(shop);
-    const click = new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true });
-    link('skip-to-shop').addEventListener('click', (event) => {
-      expect(event.defaultPrevented).toBe(false);
-      event.preventDefault();
+    scrollStory(0.1);
+    const running = engine();
+    const jump = vi.fn();
+    if (running) {
+      running.scrollToProgress = jump;
+    }
+    const enter = byTestId('enter-mural');
+    enter.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(jump).toHaveBeenCalledExactlyOnceWith(1);
+    scrollStory(1);
+    enter.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(jump).toHaveBeenCalledTimes(1);
+  });
+
+  it('botões Voltar e Avançar encenam balão por balão e ocultam os controles no STAGE CLEAR!', () => {
+    create();
+    const running = engine();
+    const glide = vi.fn<(progress: number, onDone?: () => void) => void>();
+    if (running) {
+      running.glideToProgress = glide;
+    }
+    const prev = byTestId('story-prev') as HTMLButtonElement;
+    const next = byTestId('story-next') as HTMLButtonElement;
+    const nav = byTestId('story-nav');
+    expect(prev.disabled).toBe(true);
+    expect(next.textContent).toContain('Avançar');
+    expect(nav.hidden).toBe(false);
+
+    next.click();
+    expect(glide).toHaveBeenLastCalledWith(0.18, expect.any(Function));
+    expect(play).toHaveBeenLastCalledWith('click');
+
+    // Segundo clique rápido encadeia para o próximo marco sem perder o passo.
+    next.click();
+    expect(glide).toHaveBeenLastCalledWith(0.29, expect.any(Function));
+    glide.mock.calls.at(-1)?.[1]?.();
+
+    scrollStory(0.29);
+    expect(prev.disabled).toBe(false);
+    expect(root.querySelector<HTMLElement>('.stage')?.dataset['dir']).toBe('forward');
+
+    prev.click();
+    expect(glide).toHaveBeenLastCalledWith(0.18, expect.any(Function));
+    expect(play).toHaveBeenLastCalledWith('back');
+    glide.mock.calls.at(-1)?.[1]?.();
+
+    scrollStory(0.18);
+    expect(root.querySelector<HTMLElement>('.stage')?.dataset['dir']).toBe('back');
+
+    scrollStory(0.76);
+    expect(next.textContent).toContain('Ver final');
+
+    scrollStory(1);
+    expect(nav.hidden).toBe(true);
+  });
+
+  it('setas do teclado avançam e voltam uma cena por vez e respeitam limites e campos', () => {
+    create();
+    const running = engine();
+    const glide = vi.fn<(progress: number, onDone?: () => void) => void>((_p, onDone) => {
+      onDone?.();
     });
-    link('skip-to-shop').dispatchEvent(click);
-    expect(shop.scrollIntoView).not.toHaveBeenCalled();
-  });
+    if (running) {
+      running.glideToProgress = glide;
+      running.isStageInteractive = () => true;
+    }
+    const stage = TestBed.inject(Stage);
+    stage.gateOpen.set(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+    expect(glide).not.toHaveBeenCalled();
 
-  it('some com o botão de pular depois do herói', () => {
-    create();
-    const skip = link('skip-to-shop');
-    const watcher = observers.find((observer) => observer.target === skip.parentElement);
-    const notify = (isIntersecting: boolean): void => {
-      watcher?.notify(
-        [{ isIntersecting } as IntersectionObserverEntry],
-        {} as IntersectionObserver,
-      );
+    stage.gateOpen.set(false);
+    TestBed.tick();
+
+    const press = (
+      key: string,
+      init: KeyboardEventInit = {},
+      target: EventTarget = window,
+    ): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      return event;
     };
-    notify(false);
-    expect(skip.classList.contains('is-away')).toBe(true);
-    notify(true);
-    expect(skip.classList.contains('is-away')).toBe(false);
+
+    expect(press('ArrowRight').defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenLastCalledWith(0.18, expect.any(Function));
+    // Segurar a tecla não dispara uma rajada de cenas.
+    expect(press('ArrowRight', { repeat: true }).defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenCalledTimes(1);
+
+    scrollStory(0.18);
+    expect(press('ArrowLeft').defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenLastCalledWith(0, expect.any(Function));
+
+    expect(press('ArrowDown').defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenLastCalledWith(0.29, expect.any(Function));
+    expect(press('ArrowUp').defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenLastCalledWith(0, expect.any(Function));
+    expect(press(' ').defaultPrevented).toBe(true);
+
+    // Evento já tratado por outro controle (ex.: Space fechando a tela inicial) é ignorado.
+    const handled = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    handled.preventDefault();
+    const beforeHandled = glide.mock.calls.length;
+    window.dispatchEvent(handled);
+    expect(glide).toHaveBeenCalledTimes(beforeHandled);
+
+    // Dentro de um campo de texto, as setas não interferem.
+    const input = document.createElement('input');
+    document.body.append(input);
+    const beforeInput = glide.mock.calls.length;
+    expect(press('ArrowRight', {}, input).defaultPrevented).toBe(false);
+    expect(glide).toHaveBeenCalledTimes(beforeInput);
+
+    // No STAGE CLEAR!, seta para baixo devolve a rolagem natural rumo ao Mural.
+    scrollStory(1);
+    expect(press('ArrowDown').defaultPrevented).toBe(false);
+    expect(press('ArrowLeft').defaultPrevented).toBe(true);
+    expect(glide).toHaveBeenLastCalledWith(0.76, expect.any(Function));
   });
 
-  it('focar o link do altar pelo teclado leva a história até ele', () => {
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+  it('digita a fala em modo RPG ao trocar de balão e completa no clique', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
     create();
-    link('enter-shop').focus();
-    expect(scrollBy).toHaveBeenCalledTimes(1);
-    options().onFrame(71);
-    link('skip-to-shop').focus();
-    link('enter-shop').focus();
-    expect(scrollBy).toHaveBeenCalledTimes(1);
-  });
+    TestBed.inject(Stage).gateOpen.set(false);
+    TestBed.tick();
 
-  it('sem as APIs de observação fica na imagem parada', () => {
-    vi.stubGlobal('IntersectionObserver', undefined);
-    create();
-    expect(options).toThrow('Motor não iniciado');
-  });
+    scrollStory(0.18);
+    const speech = root.querySelector<HTMLElement>('.speech[data-beat="1"]');
+    const typed = speech?.querySelector<HTMLElement>('.speech-typed');
+    expect(speech?.hasAttribute('data-typing')).toBe(true);
 
-  it('desliga o motor ao sair da página', () => {
-    create();
-    const { canvas } = options();
-    canvas.width = 300;
-    fixture.destroy();
-    expect(canvas.width).toBe(0);
+    frames.splice(0).forEach((cb) => {
+      cb(100);
+    });
+    frames.splice(0).forEach((cb) => {
+      cb(180);
+    });
+    expect((typed?.textContent.length ?? 0) > 1).toBe(true);
+
+    speech?.closest('.dialogue')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(speech?.hasAttribute('data-typing')).toBe(false);
+    expect(typed?.textContent).toBe('');
   });
 });

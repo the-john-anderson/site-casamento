@@ -175,6 +175,8 @@ class FlakyMail:
     sent: list[EmailMessage] = field(default_factory=list)
 
     def compose(self, email: OutboxEmail, order: Order) -> EmailMessage | None:
+        if order.payer_email is None:
+            return None
         return EmailMessage(
             id=email.id, kind=email.kind, to=(order.payer_email,), subject="Oi", html="<p>Oi</p>", text="Oi"
         )
@@ -186,7 +188,9 @@ class FlakyMail:
 
 
 def _worker(shop: World, mail: FlakyMail) -> EmailOutboxWorker:
-    return EmailOutboxWorker(outbox=shop.outbox, orders=shop.orders, composer=mail, service=mail)
+    return EmailOutboxWorker(
+        outbox=shop.outbox, orders=shop.orders, composer=mail, service=mail, order_locks=shop.order_locks
+    )
 
 
 async def test_one_broken_email_does_not_hold_the_other(shop: World) -> None:

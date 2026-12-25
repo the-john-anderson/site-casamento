@@ -6,6 +6,7 @@ import {
   input,
   model,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -24,6 +25,8 @@ import { uniqueId } from './unique-id';
  * ```
  * `sheet` sobe do rodapé no celular e vira diálogo central a partir de 640px.
  */
+const CONTROLS = 'a[href], button, input, select, textarea';
+
 @Component({
   selector: 'pm-dialog',
   imports: [IconButton],
@@ -34,12 +37,17 @@ export class Dialog {
   readonly open = model(false);
   readonly heading = input.required<string>();
   readonly variant = input<'dialog' | 'sheet'>('dialog');
+  /** `id` do texto que o leitor de tela diz ao abrir, além do título. */
+  readonly describedBy = input('');
   /** `false` tira o X e ignora Esc e toque fora: só fecha por código. */
   readonly dismissible = input(true, { transform: booleanAttribute });
   readonly closed = output();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   protected readonly headingId = uniqueId('dialogo');
+  /** O texto rola e não tem nada focável dentro: sem entrar no Tab, o teclado não chegaria ao fim. */
+  protected readonly unreachable = signal(false);
 
   constructor() {
     afterRenderEffect(() => {
@@ -49,6 +57,23 @@ export class Dialog {
       } else if (!this.open() && element.open) {
         element.close();
       }
+    });
+    afterRenderEffect((onCleanup) => {
+      if (!this.open() || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const content = this.content().nativeElement;
+      const observer = new ResizeObserver(() => {
+        this.unreachable.set(
+          content.scrollHeight > content.clientHeight && content.querySelector(CONTROLS) === null,
+        );
+      });
+      for (const box of [content, ...content.children]) {
+        observer.observe(box);
+      }
+      onCleanup(() => {
+        observer.disconnect();
+      });
     });
   }
 

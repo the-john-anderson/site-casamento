@@ -13,8 +13,9 @@ O servidor não abre nenhuma porta para a internet além do SSH: quem chama a Cl
 > Menus e nomes de botões da Azure, Cloudflare, Asaas e Resend mudam. Se um nome não bater, procure o equivalente. Preços
 > e limites de planos gratuitos também mudam: confira na página de cada serviço.
 
-**Tenha em mãos:** e-mail da faculdade, conta no GitHub, conta MEI para o Asaas e um gerenciador de senhas para os
-segredos.
+**Tenha em mãos:** e-mail da faculdade, conta no GitHub, conta no Asaas e um gerenciador de senhas para os segredos.
+Antes de abrir a conta de produção no Asaas, pergunte a um contador se ela deve ficar no CPF de um de vocês ou no MEI: os
+motivos estão em [`LGPD_COMPLIANCE.md`](LGPD_COMPLIANCE.md#8-dinheiro-mei-e-imposto-para-conferir-com-o-contador).
 
 ## Configuração do repositório
 
@@ -32,6 +33,9 @@ reprovado.
   - `pip-audit`, `npm audit`, `Semgrep (OWASP)`, `gitleaks`, `Workflows e configuração` e `Trivy (imagens)`
 - [ ] **Dependabot alerts** e **Dependabot security updates** ligados em **Settings > Advanced Security**. O
       `.github/dependabot.yml` só ajusta os PRs de segurança; quem os liga é esta tela.
+- [ ] **Secret scanning** e **Push protection** ligados na mesma tela: o GitHub avisa se uma chave conhecida aparecer no
+      histórico e barra o `push` que levaria uma nova. É gratuito em repositório público e completa o `gitleaks`, que roda
+      no commit e no CI.
 - [ ] **[Renovate](https://github.com/apps/renovate)** instalado só neste repositório. É ele que abre os PRs de versão nova.
 - [ ] **Teste:** abra um PR com um erro de lint e confirme que o botão de merge fica bloqueado.
 
@@ -104,6 +108,15 @@ openssl rand -hex 32   # POKEMART_ASAAS_WEBHOOK_TOKEN
 3. No site onde o domínio foi registrado, troque os **nameservers** pelos dois que a Cloudflare mostrar. A ativação pode
    levar algumas horas.
 4. No `.env`: `SITE_URL='https://seu-dominio.com'`, sem barra no final.
+5. Ainda no `.env`, diga quem responde pelos dados pessoais. Os três valores aparecem em `/privacidade` e `/termos`, e sem
+   os dois obrigatórios o Compose não sobe:
+   - `LEGAL_CONTROLLER_NAME`: nome completo de quem responde, ou a razão social;
+   - `LEGAL_CONTACT_EMAIL`: o e-mail que recebe pedidos sobre dados pessoais e estorno. Precisa ser uma caixa de entrada
+     que vocês leem, porque o Resend só envia. Há 15 dias para responder;
+   - `LEGAL_CONTROLLER_DOCUMENT`: opcional, só CNPJ. Fica público no site: nunca coloque CPF.
+
+`SITE_URL` e `LEGAL_CONTACT_EMAIL` vão também para o recibo que o convidado recebe: o Compose os repassa à API como
+`POKEMART_SITE_URL` e `POKEMART_CONTACT_EMAIL`. Não é preciso criar essas duas no `.env`.
 
 ## 3. Cloudflare
 
@@ -129,7 +142,7 @@ site confere um único código AUD.
    - `POKEMART_CF_ACCESS_AUD`: o **Application Audience (AUD) Tag** da aplicação;
    - `POKEMART_CF_ACCESS_TEAM_DOMAIN`: `https://SEU-TIME.cloudflareaccess.com`, em minúsculas e sem barra no final (o nome
      do time está nas configurações do Zero Trust);
-   - `POKEMART_ADMIN_EMAILS`: os mesmos e-mails da política, separados por vírgula.
+   - `POKEMART_ADMIN_EMAILS`: os mesmos e-mails da política, com vírgula entre eles.
 
 Não proteja `/api/*` inteiro: o checkout e o webhook do Asaas parariam.
 
@@ -144,9 +157,20 @@ Não proteja `/api/*` inteiro: o checkout e o webhook do Asaas parariam.
    | Mídia | URI Path *starts with* `/assets/` | **Eligible for cache**, respeitando o TTL da origem |
 
    Nunca use "Cache Everything" no site todo: pedidos de um convidado poderiam aparecer para outro.
-2. Em **SSL/TLS**, ligue **Always Use HTTPS** e TLS mínimo 1.2.
+2. Em **SSL/TLS**:
+   - **Overview:** modo **Full (strict)**. O trecho entre a Cloudflare e o servidor já vai criptografado pelo túnel em
+     qualquer modo, mas este é o único que nunca aceita uma origem sem certificado válido, caso um dia o site saia do
+     túnel.
+   - **Edge Certificates:** ligue **Always Use HTTPS**, **TLS 1.3** e versão mínima do TLS **1.2**.
+
+   É a Cloudflare que leva quem digita `http://` para `https://`: o nginx fica atrás do túnel, só fala HTTP dentro do
+   servidor e não tem como redirecionar sem risco de laço. A partir da primeira visita, o cabeçalho HSTS do site faz o
+   navegador ir direto para HTTPS por um ano. Ele vale também para os **subdomínios** do endereço do site: se usar o domínio
+   principal, todo subdomínio dele precisa ter HTTPS.
 3. **Desligue** o que altera as páginas no caminho, porque atrapalha o site ou é barrado pela política de segurança dele
-   (CSP): **Rocket Loader**, **Email Address Obfuscation** e a instalação automática do **Web Analytics**.
+   (CSP): **Rocket Loader**, **Email Address Obfuscation** e a instalação automática do **Web Analytics**. O segundo já
+   vem ligado e esconderia o e-mail de contato de `/privacidade` e `/termos`. O terceiro mediria a audiência, o que a
+   Política de Privacidade diz que o site não faz.
 4. Deixe o **Bot Fight Mode** desligado: ele pode barrar o webhook do Asaas.
 
 ## 4. Resend (e-mails)
@@ -162,7 +186,7 @@ Não proteja `/api/*` inteiro: o checkout e o webhook do Asaas parariam.
 
 ## 5. Asaas em modo de teste
 
-O sandbox é uma conta separada, com dinheiro de mentira. Teste tudo nele antes.
+O sandbox é outra conta, com dinheiro de mentira. Teste tudo nele antes.
 
 1. Crie a conta em [sandbox.asaas.com](https://sandbox.asaas.com), cadastre uma **chave Pix** nela e gere uma chave de API
    em **Integrações**. A chave de API aparece uma única vez: guarde no gerenciador de senhas.
@@ -210,17 +234,19 @@ configuração ao iniciar e se recusa a subir com pagamento simulado ou segredo 
 Confira:
 
 - [ ] `https://seu-dominio.com` abre, com a prévia certa ao colar o link no WhatsApp.
+- [ ] `https://seu-dominio.com/privacidade` e `https://seu-dominio.com/termos` mostram o nome e o e-mail certos, sem aviso
+      de preenchimento. Mande uma mensagem para esse e-mail e confirme que ela chega.
 - [ ] Numa janela anônima, `https://seu-dominio.com/admin` **e** `https://seu-dominio.com/api/admin/summary` pedem o login
       da Cloudflare. Se qualquer um dos dois abrir direto, pare e refaça o Access.
 - [ ] Um pedido por Pix no sandbox, com o pagamento confirmado pelo painel do Asaas, muda a tela para pago sozinha,
-      publica o recado e envia os dois e-mails.
+      publica o recado e envia os dois e-mails. O recibo traz o contato e o link da Política de Privacidade.
 - [ ] Um pedido com
       [cartão de teste](https://docs.asaas.com/docs/testando-pagamento-com-cart%C3%A3o-de-cr%C3%A9dito) é aprovado.
 
 ## 7. Virar para produção
 
-1. Na conta Asaas de verdade (MEI), termine a aprovação do cadastro, ative a verificação em duas etapas e cadastre uma
-   **chave Pix**. Sem ela, o QR Code não é gerado.
+1. Na conta Asaas de verdade, no CPF ou no CNPJ que o contador indicou, termine a aprovação do cadastro, ative a
+   verificação em duas etapas e cadastre uma **chave Pix**. Sem ela, o QR Code não é gerado.
 2. Confira em **Minha conta > Taxas** o que é descontado de Pix e cartão: as taxas são de vocês, não do convidado. O site
    oferece até 21x sem juros em Visa e Mastercard e até 12x nas outras bandeiras. Se a taxa das parcelas longas pesar,
    baixe o máximo no `.env`, por exemplo `POKEMART_PAYMENT_MAX_INSTALLMENTS='12'`.
@@ -236,10 +262,12 @@ Confira:
    docker compose up --detach --build --wait
    ```
 
-6. **Primeiro teste de verdade:** com o celular de um de vocês, escolha um item, digite R$ 5,00, escreva um recado e pague o
-   Pix. Confira a tela de sucesso, o mural, os dois e-mails, o `/admin` e o extrato do Asaas.
+6. **Primeiro teste de verdade:** com o celular de um de vocês, escolha um item, digite R$ 5,00, escreva um Recado Comum
+   (mais R$ 1,00) e pague o Pix. Confira a tela de sucesso, o mural, os dois e-mails, o `/admin` e o extrato do Asaas.
 7. Estorne o pagamento pelo painel do Asaas. Em instantes o recado sai do mural e o pedido aparece como estornado.
-8. Só então mande o link para a família.
+8. No `/admin`, abra os detalhes desse pedido e use **Apagar dados pessoais**. É o que vocês farão se um convidado pedir.
+9. Percorra a lista "Antes de ir ao ar" de [`LGPD_COMPLIANCE.md`](LGPD_COMPLIANCE.md#9-listas-de-conferência). Só então
+   mande o link para a família.
 
 O Asaas desabilita uma chave de API que passa **3 meses sem uso**. Se o site ficar muito tempo parado antes da divulgação,
 faça outro Pix pequeno de vez em quando.
@@ -247,16 +275,19 @@ faça outro Pix pequeno de vez em quando.
 ## 8. Backup
 
 O container `backup` copia o banco ao iniciar e depois uma vez por dia, e guarda 30 dias. Isso protege de erro, não da
-perda do servidor: **copie para fora toda semana**, e todo dia perto da festa. No seu computador:
+perda do servidor: **copie para fora toda semana**, e todo dia perto da festa. O arquivo tem nome e e-mail de quem
+presenteou, então a cópia já sai criptografada com uma senha que o `gpg` pede (guarde-a no gerenciador). No seu computador,
+que pode ser Linux, Mac com `gnupg` instalado ou Windows com o Git Bash:
 
 ```bash
+copia="pokemart-$(date +%F).db.gz.gpg"
 ssh noivos@IP_DA_MAQUINA \
   'cd site-casamento && docker compose exec -T backup sh -c "cat \$(ls -1 /backups/pokemart-*.db.gz | tail -n 1)"' \
-  > "pokemart-$(date +%F).db.gz"
-gzip -t "pokemart-$(date +%F).db.gz" && ls -lh pokemart-*.db.gz
+  | gpg --symmetric --cipher-algo AES256 --output "$copia"
+gpg --decrypt "$copia" | gzip -t && ls -lh "$copia"
 ```
 
-O arquivo tem nome e e-mail de quem presenteou. Guarde em disco ou nuvem com criptografia e não mande por mensagem.
+**Apague as cópias com mais de 30 dias**, também da nuvem e da lixeira: é o prazo que a Política de Privacidade promete.
 
 Para fazer um backup agora: `docker compose exec -e BACKUP_INTERVAL_SECONDS=0 backup sqlite_backup.sh`.
 
@@ -295,12 +326,26 @@ antigos, junto do banco restaurado, o corromperiam.
 Pedidos feitos depois do backup somem, e os pagos ou estornados depois dele voltam ao estado antigo: o Asaas já entregou
 esses avisos e não os repete sozinho. Compare os pendentes e os pagos do `/admin` com o extrato do Asaas.
 
+**O backup também traz de volta o que foi apagado depois dele.** Com o site no ar e conferido:
+
+1. Apague de novo, no `/admin`, os dados de cada pedido da
+   [lista de exclusões](LGPD_COMPLIANCE.md#lista-de-exclusões). Se o prazo de 25/11/2027 já passou, repita o passo 11.
+2. Oculte de novo, na aba **Mural**, os recados que vocês tinham ocultado.
+3. Remova o banco antigo, que ficou guardado com os dados de todos:
+
+   ```bash
+   docker compose exec -T backup sh -c 'rm -rf /data/antes-*'
+   ```
+
 Se o backup está só no seu computador, mande-o antes para o servidor:
 
 ```bash
-ssh noivos@IP_DA_MAQUINA 'cd site-casamento && docker compose run --rm --no-deps -T backup \
-  sh -c "cat > /backups/pokemart-19700101T000000Z.db.gz"' < pokemart-2027-05-01.db.gz
+gpg --decrypt pokemart-2027-05-01.db.gz.gpg | ssh noivos@IP_DA_MAQUINA 'cd site-casamento \
+  && docker compose run --rm --no-deps -T backup sh -c "cat > /backups/pokemart-19700101T000000Z.db.gz"'
 ```
+
+Depois de restaurar, apague essa cópia do servidor, porque ali ela duraria mais 30 dias:
+`docker compose exec -T backup rm /backups/pokemart-19700101T000000Z.db.gz`.
 
 ## 9. Atualizar e voltar atrás
 
@@ -316,8 +361,8 @@ docker compose up --detach --wait
 docker image prune --force
 ```
 
-O `--no-cache` é necessário: sem ele, as correções de segurança do Alpine e do Debian ficam congeladas no cache, e o CI
-aprova imagens mais novas que as do servidor.
+O `--no-cache` é necessário: sem ele, as correções de segurança do Alpine ficam congeladas no cache, e o CI aprova
+imagens mais novas que as do servidor.
 
 O site fica alguns segundos fora do ar. Se algo quebrar, volte ao commit anotado:
 
@@ -347,20 +392,58 @@ sudo reboot
 | Sintoma | Onde olhar |
 | --- | --- |
 | Site fora do ar (erro 1033 ou 502 da Cloudflare) | `docker compose ps` e `docker compose logs --tail 50 cloudflared` |
-| "Loja indisponível" | `docker compose logs --tail 100 backend` |
+| "Serviço indisponível" | `docker compose logs --tail 100 backend` |
 | Pix pago, tela parada em pendente | Fila de webhooks no Asaas. Interrompida? Reative: os avisos guardados chegam e o pedido confirma |
 | Webhook com erro 401 | O token no Asaas é diferente de `POKEMART_ASAAS_WEBHOOK_TOKEN` |
 | Webhook com erro 403 | A Cloudflare barrou. Veja **Security > Events** e [libere os IPs do Asaas](https://docs.asaas.com/docs/bloqueio-do-firewall-na-cloudflare) |
 | E-mails não chegam | O domínio no Resend está **Verified**? Olhe também **Emails** no painel. O plano gratuito tem cota por dia, e cada destinatário conta. O site tenta de novo por 3 dias, com intervalos de até 1 hora; depois desiste e registra `email_failed` em `docker compose logs backend` |
-| Cartão "em pausa", Pix normal | Muitos cartões recusados em pouco tempo, provavelmente alguém testando cartões roubados: procure `card_brake_tripped` em `docker compose logs backend`. Volta sozinho em até 10 minutos depois que as recusas param. Para mudar o limite, acrescente `POKEMART_RATE_LIMIT_CARD_DECLINES` ao `backend` em `docker-compose.prod.yml` |
+| Cartão "em pausa", Pix normal | Muitos cartões recusados em pouco tempo, provavelmente alguém testando cartões roubados: procure `card_brake_tripped` em `docker compose logs backend`. Volta sozinho em até 10 minutos depois que as recusas param. Uma rede sozinha para antes do site inteiro: se só um convidado reclama, é ela. Para mudar o limite, acrescente `POKEMART_RATE_LIMIT_CARD_DECLINES` ao `backend` em `docker-compose.prod.yml` |
 | Total do `/admin` diferente do Asaas | Vale o extrato do Asaas. Os totais do site são brutos: não descontam taxas nem estorno **parcial**. E um pedido contestado no cartão fica como estornado mesmo que vocês ganhem a contestação (o log mostra `paid_event_after_refund`) |
 | `/admin` pede login e depois dá erro de acesso | `POKEMART_CF_ACCESS_AUD`, `POKEMART_CF_ACCESS_TEAM_DOMAIN` ou `POKEMART_ADMIN_EMAILS` |
-| `backup` como *unhealthy* | `docker compose logs --tail 50 backup` |
+| `backup` como *unhealthy* | `docker compose logs --tail 50 backup`. "Espaço insuficiente" quer dizer disco quase cheio: libere espaço antes que o site pare de gravar |
+| Convidados na mesma rede veem "muitas tentativas" | Na festa, todos saem pelo mesmo IP do Wi-Fi. Aumente `POKEMART_RATE_LIMIT_ORDERS` no `backend` em `docker-compose.prod.yml` antes do evento |
 
-Mudou o `.env`? Rode `docker compose up --detach` de novo: um `restart` não relê o arquivo. Se mudou o `SITE_URL`,
-acrescente `--build`.
+Mudou o `.env`? Rode `docker compose up --detach` de novo: um `restart` não relê o arquivo. Se mudou `SITE_URL` ou algum
+`LEGAL_...`, acrescente `--build`, porque esses valores são gravados nas páginas durante a construção.
 
-**Vazou uma chave?** Revogue-a no painel do serviço primeiro, gere outra, troque no `.env` e suba de novo.
+**Vazou uma chave?** Revogue-a no painel do serviço primeiro, gere outra, troque no `.env` e suba de novo. Se dados de
+convidados podem ter sido expostos, siga também o
+[plano de incidentes](LGPD_COMPLIANCE.md#7-se-houver-um-incidente-de-segurança): há prazo para avisar.
 
-Depois da festa: copie um último backup, apague a máquina com `az group delete --name casamento` e revogue as chaves do
-Asaas e do Resend.
+## 11. Apagar os dados e encerrar
+
+`/privacidade` promete que os dados pessoais saem do site em **25/11/2027**, 180 dias depois da festa. Nada faz isso
+sozinho: coloquem um lembrete na agenda dos dois. O `scripts/lgpd_purge.py` apaga nome, e-mail, apelido, recado e o
+resto do que identifica alguém, e deixa presentes, valores e datas. Com o site no ar, no servidor:
+
+```bash
+cd site-casamento
+# 1. Simula: só conta, sem mudar nada. Funciona em qualquer data
+docker compose exec -T backend python - --dry-run < scripts/lgpd_purge.py
+# 2. Apaga. Antes do prazo, recusa
+docker compose exec -T backend python - < scripts/lgpd_purge.py
+# 3. Os backups antigos ainda têm os dados: remove todos e faz um novo, já limpo
+docker compose exec -T backup sh -c 'rm -f /backups/pokemart-*.db.gz'
+docker compose exec -e BACKUP_INTERVAL_SECONDS=0 backup sqlite_backup.sh
+```
+
+O passo 2 não tem volta. A saída só traz contagens: guardem-na como registro. Se ela avisar que sobraram pedidos à
+espera de pagamento, rodem de novo quando eles vencerem; o passo 3 fica para depois disso.
+
+Falta o que o script não alcança: as cópias no computador e na nuvem, uma pasta `antes-*` de alguma restauração (seção
+8) e os avisos de presente na caixa de e-mail de vocês. A Política promete que tudo isso também sai.
+
+**Um convidado pediu antes?** Use o botão **Apagar dados pessoais** nos detalhes do pedido, no `/admin`. Com o painel
+fora do ar, o script faz o mesmo:
+
+```bash
+docker compose exec -T backend python - --order CODIGO-DO-PEDIDO < scripts/lgpd_purge.py
+```
+
+### Desligar de vez
+
+1. Baixem do Asaas os relatórios que o contador pedir.
+2. Desativem o túnel na Cloudflare, para não entrar pedido novo, e rodem o passo 2 com `--include-pending`, que inclui
+   os pedidos ainda não pagos. Não usem essa opção com o site recebendo pedidos.
+3. Apaguem as cópias e os avisos citados acima. Se quiserem guardar o banco, façam a cópia só depois do expurgo.
+4. Apaguem a máquina com `az group delete --name casamento` e revoguem as chaves do Asaas, do Resend e da Cloudflare.

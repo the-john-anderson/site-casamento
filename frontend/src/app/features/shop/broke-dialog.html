@@ -1,0 +1,122 @@
+<pm-dialog
+  class="survival"
+  data-testid="broke-dialog"
+  variant="sheet"
+  heading="MODO SOBREVIVÊNCIA ATIVADO"
+  [describedBy]="speechId"
+  [open]="open()"
+  (openChange)="dismiss()"
+>
+  @if (session(); as current) {
+    <div class="body">
+      <div #speechBox class="rpg-box">
+        <div class="vendor-badge" aria-hidden="true">
+          <pm-icon name="coin" />
+          <span>Vendedor</span>
+        </div>
+        <div class="rpg-copy">
+          <p class="sr-only" [id]="speechId">{{ speech() }}</p>
+          <p class="rpg-text" aria-hidden="true">
+            <span class="rpg-ghost">{{ speech() }}</span>
+            <span #typed class="rpg-typed"></span>
+          </p>
+        </div>
+      </div>
+
+      @if (selectedItem(); as item) {
+        <div class="pick">
+          <div class="pick-shelf" aria-hidden="true">
+            <pm-sprite [name]="item.sprite" [size]="64" />
+          </div>
+          <div class="pick-info">
+            <span class="pick-badge">Presente mais barato</span>
+            <h3>{{ item.name }}</h3>
+            <p class="pick-ref">
+              Preço normal: <strong>{{ item.price | brl }}</strong>
+            </p>
+          </div>
+        </div>
+
+        @if (current.candidates.length > 1) {
+          <div class="ties" role="group" aria-label="Empate no menor preço">
+            <p class="ties-label">Empate no pódio econômico — escolha o seu:</p>
+            <div class="ties-list">
+              @for (candidate of current.candidates; track candidate.id) {
+                <button
+                  pmChip
+                  type="button"
+                  [selected]="candidate.id === item.id"
+                  (click)="selectCandidate($index)"
+                >
+                  {{ candidate.name }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (existingAmount(); as currentAmount) {
+          <p class="in-bag-note">
+            <pm-icon name="check" />
+            Este presente já está na sua Mochila com <strong>{{ currentAmount | brl }}</strong>. Ao
+            confirmar, atualizamos para o valor escolhido abaixo.
+          </p>
+        }
+      }
+
+      <pm-text-field
+        label="Quanto você quer dar?"
+        prefix="R$"
+        inputMode="decimal"
+        data-testid="broke-amount"
+        [hint]="'Valor editável — piso mínimo do banco: ' + (current.minCharge | brl)"
+        [value]="text()"
+        [error]="fieldError()"
+        (valueChange)="onType($event)"
+        (touch)="onBlur()"
+      />
+
+      <div class="honesty">
+        <pm-icon name="heart" />
+        <div>
+          <p class="honesty-main">100% honestidade financeira — vale ouro no coração dos noivos</p>
+          @if (upgraded() && parsedAmount(); as chosen) {
+            <p class="honesty-bonus">
+              Opa, sobrou um troco! {{ chosen | brl }} já libera upgrade emocional no altar.
+            </p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <div pmDialogActions class="actions">
+    @if (bagProblem()) {
+      <div class="problem" role="alert">
+        <p>{{ bagProblem() }}</p>
+        @if (bagFull()) {
+          <a pmButton variant="outlined" routerLink="/mochila" (click)="goToBag()">
+            Abrir Mochila
+          </a>
+        }
+      </div>
+    }
+    <div class="buttons">
+      <button pmButton type="button" variant="outlined" (click)="dismiss()">Agora não</button>
+      <button
+        pmButton
+        type="button"
+        class="confirm"
+        data-testid="broke-confirm"
+        (click)="confirm()"
+      >
+        <pm-icon name="bag" />
+        @if (existingAmount() !== null) {
+          Atualizar e continuar
+        } @else {
+          Pôr e continuar
+        }
+      </button>
+    </div>
+  </div>
+</pm-dialog>

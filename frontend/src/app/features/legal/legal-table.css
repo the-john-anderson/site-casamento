@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+table {
+  width: 100%;
+  border: 2px solid var(--pm-ink);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--shape-lg);
+  background: var(--md-surface-container-low);
+  box-shadow: var(--elevation-1);
+}
+
+caption {
+  padding-bottom: 0.625rem;
+  color: var(--md-on-surface-variant);
+  text-align: start;
+}
+
+th,
+td {
+  padding: 0.875rem 1rem;
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+tbody th,
+tbody td {
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+tbody th {
+  width: 30%;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.title,
+.note {
+  display: block;
+}
+
+.technical .title {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9375rem;
+}
+
+.note {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+  font-weight: 400;
+}
+
+p + p {
+  margin-top: 0.5rem;
+}
+
+@media (width < 46rem) {
+  table,
+  caption,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+    width: auto;
+  }
+
+  table {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    padding: 1rem 1.125rem;
+    border: 2px solid var(--pm-ink);
+    border-radius: var(--shape-lg);
+    background: var(--md-surface-container-low);
+    box-shadow: var(--elevation-1);
+  }
+
+  tbody tr + tr {
+    margin-top: 1rem;
+  }
+
+  tbody th,
+  tbody td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  tbody td {
+    margin-top: 0.75rem;
+  }
+
+  tbody td::before {
+    display: block;
+    color: var(--md-on-surface-variant);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    content: attr(data-label);
+  }
+}

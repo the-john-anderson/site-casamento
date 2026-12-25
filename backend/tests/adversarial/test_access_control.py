@@ -63,6 +63,18 @@ async def test_the_token_hash_is_not_a_credential(client: httpx.AsyncClient, wor
     _ = assert_problem(response, 404, "not-found")
 
 
+async def test_replays_do_not_pile_up_credentials(client: httpx.AsyncClient, world: World) -> None:
+    """Toda consulta ao pedido lê as credenciais dele: sem teto, um pedido só viraria uma leitura cara para sempre."""
+    key = str(uuid4())
+    answers = [await submit(client, key=key) for _ in range(25)]
+    order_id = order_id_of(answers[0])
+    assert len(await world.orders.token_hashes(order_id)) == 10
+    client.cookies.clear()
+    for answer, status in ((answers[0], 404), (answers[14], 404), (answers[15], 200), (answers[-1], 200)):
+        cookie = {"Cookie": f"order_token={order_token_of(answer)}"}
+        assert (await client.get(f"/api/orders/{order_id}", headers=cookie)).status_code == status
+
+
 async def test_a_replay_with_other_data_gives_no_access(client: httpx.AsyncClient) -> None:
     key = str(uuid4())
     created = await submit(client, key=key)
@@ -96,12 +108,13 @@ async def test_every_admin_route_checks_identity_first(
         if path.startswith("/api/admin")
         for method in operations
     }
-    assert len(documented) >= 4
+    assert len(documented) >= 5
     for method, path in sorted(documented):
         # Parâmetros inválidos também dão 401: a validação não pode responder antes da identidade.
+        valid_id = str(uuid4())
         for target in (
-            path.replace("{entry_id}", str(uuid4())),
-            path.replace("{entry_id}", "x") + "?limit=-1&before=x",
+            path.replace("{entry_id}", valid_id).replace("{order_id}", valid_id),
+            path.replace("{entry_id}", "x").replace("{order_id}", "x") + "?limit=-1&before=x",
         ):
             response = await client.request(method, target, headers=headers, content=b"{")
             _ = assert_problem(response, 401, "unauthorized")

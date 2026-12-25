@@ -11,11 +11,10 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# S603 acusa todo subprocess com argumento variável. Aqui é sempre lista de argumentos, sem shell, e o executável
-# vem de shutil.which.
-"pixel_postprocess.py" = ["S603"]
 "tests/*.py" = [
   "PLR2004", # valores esperados literais deixam a asserção legível
   "S101",    # assert é a API do pytest
-  "S603",    # idem acima: ffmpeg de teste, sem shell
+  # S603 acusa todo subprocess com argumento variável. Aqui é sempre lista de argumentos, sem shell, e o executável é o
+  # próprio Python dos testes.
+  "S603",
 ]

@@ -1,4 +1,5 @@
-import { computed, inject, Service, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { computed, DOCUMENT, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 
 import { ApiClient } from '../api/api-client';
 import { toApiError } from '../api/api-error';
@@ -6,7 +7,7 @@ import { type Decoded, matching, object, oneOf } from '../api/decode';
 import { isFinalStatus, type OrderView } from '../api/models';
 import { BrowserStorage } from '../platform/browser-storage';
 import { MochilaStore } from './mochila.store';
-import { OrderDraftStore } from './order-draft.store';
+import { type MessageFields, OrderDraftStore } from './order-draft.store';
 import { PaymentAttemptStore } from './payment-attempt.store';
 
 export const ACTIVE_ORDER_STORAGE_KEY = 'pokemart.pedido';
@@ -28,16 +29,29 @@ export class ActiveOrderStore {
   private readonly draft = inject(OrderDraftStore);
   private readonly attempts = inject(PaymentAttemptStore);
   private readonly idState = signal<string | null>(null);
+  /** O recado que foi com o pedido, só em memória. Depois de recarregar, o rascunho já é de outro. */
+  private sent: MessageFields | null = null;
 
   /** Espera a Mochila sair do armazenamento, para não divergir do HTML pré-renderizado. */
   readonly id = computed(() => (this.mochila.restored() ? this.idState() : null));
 
   constructor() {
-    this.idState.set(parseStored(this.storage.read(ACTIVE_ORDER_STORAGE_KEY)));
+    this.readStored();
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      // Um pedido feito em outra aba também conta: sem o aviso, o convidado pagaria de novo nesta.
+      inject(DOCUMENT).defaultView?.addEventListener('storage', (event) => {
+        if (event.key === ACTIVE_ORDER_STORAGE_KEY || event.key === null) {
+          this.sent = null;
+          this.readStored();
+        }
+      });
+    }
   }
 
-  track(orderId: string): void {
+  /** Copia só o recado: o pedido inteiro leva os dados do pagador e do cartão. */
+  track(orderId: string, { immortal_tier, message, nickname }: MessageFields): void {
     const stored: Decoded<typeof storedDecoder> = { version: '1', order_id: orderId };
+    this.sent = { immortal_tier, message, nickname };
     this.idState.set(orderId);
     this.storage.write(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(stored));
   }
@@ -61,13 +75,15 @@ export class ActiveOrderStore {
 
   /**
    * Encerra o acompanhamento de um pedido em estado final. Pago, tira da Mochila só o que ele
-   * levou, porque o convidado pode ter posto outra coisa enquanto o Pix não caía. Nos outros
-   * casos a Mochila fica, e a próxima tentativa ganha chave nova. Devolve se era o pedido ativo.
+   * levou, porque o convidado pode ter posto outra coisa enquanto o Pix não caía. O mesmo vale
+   * para o recado. Nos outros casos os dois ficam, e a próxima tentativa ganha chave nova.
+   * Devolve se era o pedido ativo.
    */
   settle(order: Pick<OrderView, 'id' | 'status' | 'lines'>): boolean {
     if (this.id() !== order.id || !isFinalStatus(order.status)) {
       return false;
     }
+    const { sent } = this;
     this.discard(order.id);
     if (order.status === 'paid') {
       for (const line of order.lines) {
@@ -75,7 +91,9 @@ export class ActiveOrderStore {
           this.mochila.remove(line.item_id);
         }
       }
-      this.draft.clearMessage();
+      if (sent) {
+        this.draft.clearSent(sent);
+      }
     }
     return true;
   }
@@ -83,6 +101,7 @@ export class ActiveOrderStore {
   forget(orderId: string): void {
     if (this.idState() === orderId) {
       this.idState.set(null);
+      this.sent = null;
       this.storage.write(ACTIVE_ORDER_STORAGE_KEY, '');
     }
   }
@@ -91,6 +110,10 @@ export class ActiveOrderStore {
   discard(orderId: string): void {
     this.forget(orderId);
     this.attempts.forgetPlaced();
+  }
+
+  private readStored(): void {
+    this.idState.set(parseStored(this.storage.read(ACTIVE_ORDER_STORAGE_KEY)));
   }
 }
 

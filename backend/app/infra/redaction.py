@@ -19,8 +19,12 @@ _SENSITIVE_KEYS: Final = (
     "holder",
     "payer",
     "fullname",
+    "nickname",
     "phone",
     "postalcode",
+    "address",
+    "clientip",
+    "remoteip",
     "token",
     "secret",
     "password",
@@ -42,6 +46,8 @@ _DIGIT_RUN: Final = re.compile(_NUMBER_START + r"\d(?:[ ./-]?\d){12,}+", re.ASCI
 _CARD_LENGTHS: Final = range(13, 20)
 # Sequências maiores saem inteiras: conferir cada pedaço de uma URL de 8 mil dígitos travaria o servidor.
 _MAX_DIGIT_RUN: Final = 64
+# E textos maiores do que isto perdem toda sequência longa de dígitos, sem conferir nenhuma: são muitas de uma vez.
+_MAX_CHECKED_TEXT: Final = 2048
 _EMAIL: Final = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
 _SECRETS: Final = re.compile(
     r"\$aact_[\w.:$=+/-]+"  # chave do Asaas
@@ -56,7 +62,7 @@ _SECRETS: Final = re.compile(
 
 def redact_text(text: str) -> str:
     text = _SECRETS.sub(REDACTED, text)
-    text = _DIGIT_RUN.sub(_redact_card, text)
+    text = _DIGIT_RUN.sub(_redact_card if len(text) <= _MAX_CHECKED_TEXT else REDACTED, text)
     text = _CPF.sub(REDACTED, text)
     return _EMAIL.sub(REDACTED, text)
 

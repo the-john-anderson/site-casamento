@@ -3,89 +3,82 @@ import {
   afterNextRender,
   Component,
   DestroyRef,
-  type ElementRef,
+  ElementRef,
   inject,
+  Injector,
+  output,
+  signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router } from '@angular/router';
-import { filter } from 'rxjs';
 
 import { AudioService } from '../../core/audio/audio-service';
-import { Button, CoupleNames } from '../../shared';
+import { Button, CoupleNames, Icon } from '../../shared';
 import { PressStartState } from './press-start-state';
 import { TitleScene } from './title-scene';
 
-/** Teclas que contam como "qualquer tecla". As de função e os atalhos seguem com o navegador. */
-const START_KEYS = new Set(['Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']);
-
 @Component({
   selector: 'app-press-start',
-  imports: [Button, CoupleNames, TitleScene],
-  // Um toque em qualquer ponto do overlay vale como Start; os botões borbulham até aqui.
-  host: { '(click)': 'start()' },
+  imports: [Button, CoupleNames, Icon, TitleScene],
+  host: { '[attr.data-scroll-lock]': 'ready() && state.open() ? "" : null' },
   templateUrl: './press-start.html',
   styleUrl: './press-start.css',
 })
 export class PressStart {
+  /** Página livre: o convidado apertou Start, ou já tinha apertado antes de recarregar. */
+  readonly passed = output();
+
   protected readonly state = inject(PressStartState);
+  /** Antes da hidratação um toque se perderia: até lá o botão aparece carregando. */
+  protected readonly ready = signal(false);
   private readonly audio = inject(AudioService);
   private readonly document = inject(DOCUMENT);
-  private readonly overlay = viewChild<ElementRef<HTMLElement>>('overlay');
+  private readonly injector = inject(Injector);
+  private readonly button = viewChild<unknown, ElementRef<HTMLElement>>('button', {
+    read: ElementRef,
+  });
 
   constructor() {
-    const keyboard = new AbortController();
+    const listeners = new AbortController();
     inject(DestroyRef).onDestroy(() => {
-      keyboard.abort();
+      listeners.abort();
+      this.state.disarm();
     });
-    // A barra superior continua clicável por cima: navegar por ela também fecha a tela de título.
-    inject(Router)
-      .events.pipe(
-        filter((event) => event instanceof NavigationStart),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => {
-        this.state.dismiss();
-      });
-
     afterNextRender(() => {
-      if (this.state.arm()) {
-        // Recarregou no meio da visita: a trilha volta no primeiro gesto.
-        this.audio.startBgm();
+      if (!this.state.open()) {
+        return;
       }
-      if (this.state.open()) {
-        this.overlay()?.nativeElement.focus({ preventScroll: true });
-        this.document.addEventListener(
-          'keydown',
-          (event) => {
-            this.onKeydown(event);
-          },
-          { signal: keyboard.signal },
-        );
+      if (!this.state.arm()) {
+        this.passed.emit();
+        return;
       }
+      this.audio.preload();
+      this.ready.set(true);
+      this.document.addEventListener(
+        'keydown',
+        (event) => {
+          this.onKeydown(event);
+        },
+        { signal: listeners.signal },
+      );
+      this.afterRender(() => {
+        this.focusButton();
+      });
     });
   }
 
   protected start(): void {
-    if (this.state.open()) {
-      this.audio.unlock();
-      this.audio.startBgm();
-      this.audio.playCoin(100);
-      this.close();
+    if (!this.state.open()) {
+      return;
     }
-  }
-
-  protected startMuted(): void {
-    if (!this.audio.muted()) {
-      this.audio.toggleMute();
-    }
-    this.start();
-  }
-
-  private close(): void {
-    this.state.start();
-    // O foco estava num elemento que vai sumir: segue para o conteúdo.
+    // Dentro do gesto do convidado: fora dele o navegador não libera o som.
+    this.audio.powerOn();
+    // O botão vai sumir e levaria o foco junto.
     this.document.getElementById('conteudo')?.focus({ preventScroll: true });
+    this.state.start();
+    // Só depois do render a página deixa de ser inerte e aceita foco.
+    this.afterRender(() => {
+      this.passed.emit();
+    });
   }
 
   private onKeydown(event: KeyboardEvent): void {
@@ -93,31 +86,22 @@ export class PressStart {
       return;
     }
     if (event.key === 'Tab') {
-      this.trapTab(event);
-      return;
-    }
-    if (event.key === 'Escape') {
-      this.close();
-      return;
-    }
-    const focused = this.document.activeElement;
-    const isInteractive = focused?.matches('button, a') ?? false;
-    const isAnyKey = START_KEYS.has(event.key) || event.key.length === 1;
-    if (isAnyKey && !isInteractive && !event.repeat) {
       event.preventDefault();
-      this.start();
+      this.focusButton();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      // A tecla ainda apertada desde a barra de endereço não vale como Start.
+      if (!event.repeat) {
+        this.start();
+      }
     }
   }
 
-  /** O Tab gira entre os botões do overlay, mesmo se o foco estiver na barra superior. */
-  private trapTab(event: KeyboardEvent): void {
-    const buttons = [
-      ...(this.overlay()?.nativeElement.querySelectorAll<HTMLElement>('button') ?? []),
-    ];
-    const current = buttons.findIndex((button) => button === this.document.activeElement);
-    const step = event.shiftKey ? -1 : 1;
-    const from = current === -1 && event.shiftKey ? 0 : current;
-    event.preventDefault();
-    buttons.at((from + step) % Math.max(buttons.length, 1))?.focus();
+  private focusButton(): void {
+    this.button()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  private afterRender(run: () => void): void {
+    afterNextRender(run, { injector: this.injector });
   }
 }

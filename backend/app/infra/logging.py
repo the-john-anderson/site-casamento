@@ -1,6 +1,8 @@
 """Logs em JSON (uma linha por evento) com redação automática."""
 
+import json
 import logging
+import re
 import sys
 from collections.abc import MutableMapping
 from typing import TYPE_CHECKING, Final
@@ -11,6 +13,8 @@ from app.infra.redaction import redact, redact_field
 from app.infra.request_context import current_request_context
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from structlog.typing import Processor
 
 type Event = MutableMapping[str, object]
@@ -20,6 +24,17 @@ _ACCESS_LOGGER: Final = "pokemart.access"
 # Cópia da mensagem com códigos de cor do terminal, que o uvicorn anexa a cada linha.
 _UVICORN_COLOR_KEY: Final = "color_message"
 _STRUCTURAL_KEYS: Final = frozenset({"ts", "request_id", "trace_id", "level", "logger"})
+# As rotas do site têm menos de 100 caracteres. O resto é de quem escreveu um caminho qualquer.
+_MAX_PATH: Final = 256
+# Os controles que o JSON não obriga a escapar: num terminal, reescreveriam as linhas de quem lê o log.
+_TERMINAL_CONTROLS: Final = {
+    code: f"\\u{code:04x}"
+    for code in (*range(0x7F, 0xA0), 0x200E, 0x200F, *range(0x2028, 0x202F), *range(0x2066, 0x206A))
+}
+
+
+def _to_json(event: object, *, default: Callable[[object], object]) -> str:
+    return json.dumps(event, default=default, ensure_ascii=False).translate(_TERMINAL_CONTROLS)
 
 
 def redact_event(_logger: object, _method: str, event: Event) -> Event:
@@ -60,7 +75,7 @@ def _formatter(*processors: Processor) -> structlog.stdlib.ProcessorFormatter:
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             *processors,
-            structlog.processors.JSONRenderer(ensure_ascii=False),
+            structlog.processors.JSONRenderer(serializer=_to_json),
         ],
     )
 
@@ -100,5 +115,10 @@ def configure_logging(level: str) -> None:
 def log_access(*, method: str, path: str, status: int, duration_ms: float, email: str | None) -> None:
     logging.getLogger(_ACCESS_LOGGER).info(
         "access",
-        extra={"method": method, "path": path, "status": status, "duration_ms": duration_ms, "email": email},
+        extra={"method": method, "path": _short(path), "status": status, "duration_ms": duration_ms, "email": email},
     )
+
+
+def _short(path: str) -> str:
+    """Corta antes de filtrar: o filtro custa mais em texto longo. O corte não deixa a ponta de um número no log."""
+    return path if len(path) <= _MAX_PATH else re.sub(r"[\d ./-]+$", "", path[:_MAX_PATH]) + "..."

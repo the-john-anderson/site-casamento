@@ -36,10 +36,14 @@ const slug = matching(/^[a-z\d]+(?:-[a-z\d]+)*$/, 'slug');
 
 export const ORDER_STATUSES = ['pending', 'paid', 'declined', 'expired', 'refunded'] as const;
 export const PAYMENT_METHODS = ['pix', 'credit_card'] as const;
-export const IMMORTAL_TIERS = ['none', 'gold', 'legendary'] as const;
+/** Os recados pagos do mural, do mais simples ao mais caro. */
+export const MESSAGE_TIERS = ['common', 'gold', 'legendary'] as const;
+/** Nível do recado de um pedido. `none` é o pedido sem recado: nada vai para o mural. */
+export const IMMORTAL_TIERS = ['none', ...MESSAGE_TIERS] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type MessageTierId = (typeof MESSAGE_TIERS)[number];
 export type ImmortalTierId = (typeof IMMORTAL_TIERS)[number];
 
 export function isFinalStatus(status: OrderStatus): boolean {
@@ -54,14 +58,15 @@ const catalogItem = object({
   name: string,
   description: string,
   price: money,
-  sprite: matching(/^[a-z\d-]+\.webp$/, 'arquivo .webp'),
+  /** Nome do desenho em shared/art/item-sprites.ts. */
+  sprite: slug,
   captions: array(caption),
   overkill_caption: string,
   upsell: boolean,
 });
 const percentChip = object({ id: slug, label: string, percent: integer(1, 100) });
 const immortalTier = object({
-  id: oneOf(['gold', 'legendary']),
+  id: oneOf(MESSAGE_TIERS),
   name: string,
   price: money,
   description: string,
@@ -118,7 +123,7 @@ const muralFields = {
   nickname: string,
   message: string,
   item_names: array(string),
-  tier: oneOf(IMMORTAL_TIERS),
+  tier: oneOf(MESSAGE_TIERS),
   published_at: isoDate,
 };
 export const muralPageDecoder = object({
@@ -137,31 +142,36 @@ export const adminSummaryDecoder = object({
   items: array(object({ item_id: slug, name: string, total: money, contributions: integer() })),
 });
 
-export const adminOrdersDecoder = object({
-  orders: array(
+export const adminOrderDecoder = object({
+  id: uuid,
+  status: oneOf(ORDER_STATUSES),
+  /** Sem recado, ou com recado sem apelido. */
+  nickname: nullable(string),
+  /** Nome e e-mail somem quando os dados do pedido são anonimizados. */
+  payer_name: nullable(string),
+  payer_email: nullable(string),
+  message: nullable(string),
+  immortal_tier: oneOf(IMMORTAL_TIERS),
+  total: money,
+  method: oneOf(PAYMENT_METHODS),
+  installments: integer(1),
+  lines: array(
     object({
-      id: uuid,
-      status: oneOf(ORDER_STATUSES),
-      nickname: string,
-      payer_name: string,
-      payer_email: string,
-      message: nullable(string),
-      immortal_tier: oneOf(IMMORTAL_TIERS),
-      total: money,
-      method: oneOf(PAYMENT_METHODS),
-      installments: integer(1),
-      lines: array(
-        object({
-          item_id: slug,
-          name: string,
-          amount: money,
-          percent: matching(/^\d+\.\d{2}$/, 'percentual com 2 casas'),
-        }),
-      ),
-      created_at: isoDate,
-      paid_at: nullable(isoDate),
+      item_id: slug,
+      name: string,
+      amount: money,
+      percent: matching(/^\d+\.\d{2}$/, 'percentual com 2 casas'),
     }),
   ),
+  created_at: isoDate,
+  paid_at: nullable(isoDate),
+  /** Aceite dos Termos e da Política. Nulo em pedidos anteriores a ele. */
+  privacy_version: nullable(string),
+  privacy_accepted_at: nullable(isoDate),
+  anonymized_at: nullable(isoDate),
+});
+export const adminOrdersDecoder = object({
+  orders: array(adminOrderDecoder),
   next_before: nullable(uuid),
 });
 
@@ -184,7 +194,7 @@ export type MuralPage = Decoded<typeof muralPageDecoder>;
 export type MuralEntry = MuralPage['entries'][number];
 export type AdminSummary = Decoded<typeof adminSummaryDecoder>;
 export type AdminOrdersPage = Decoded<typeof adminOrdersDecoder>;
-export type AdminOrder = AdminOrdersPage['orders'][number];
+export type AdminOrder = Decoded<typeof adminOrderDecoder>;
 export type AdminMuralPage = Decoded<typeof adminMuralDecoder>;
 export type AdminMuralEntry = Decoded<typeof adminMuralEntryDecoder>;
 
@@ -220,9 +230,14 @@ export interface CreditCardRequest {
 export type PaymentRequest = { readonly method: 'pix' } | CreditCardRequest;
 
 export interface OrderRequest {
-  readonly nickname: string;
-  readonly message: string | null;
   readonly immortal_tier: ImmortalTierId;
+  /** Obrigatório com recado e nulo quando o nível é `none`, assim como o apelido, que é sempre opcional. */
+  readonly message: string | null;
+  readonly nickname: string | null;
+  /** Versão dos Termos e da Política que o convidado aceitou (core/legal/legal.ts). */
+  readonly privacy_version: string;
+  /** O total do botão de pagar: se o servidor chegar a outro valor, ele recusa em vez de cobrar. */
+  readonly expected_total: Cents;
   readonly lines: readonly OrderLineRequest[];
   readonly payer: PayerRequest;
   readonly payment: PaymentRequest;

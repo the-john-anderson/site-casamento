@@ -9,6 +9,11 @@
   display: block;
   min-width: 0;
   height: 100%;
+  /*
+   * Nada aqui passa da caixa, então a contenção não corta sombra nem foco. Sem `content-visibility`:
+   * medido com 60 recados, acordar cada cartão ao entrar na tela custou mais do que pular a pintura.
+   */
+  contain: layout style paint;
 }
 
 :host([data-tier='gold']) {
@@ -35,24 +40,32 @@ article {
   height: 100%;
 }
 
+/* Cantos em degrau feitos só de fundo: um recorte pediria uma máscara por cartão a cada quadro. */
+.step {
+  background:
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 16px) 100% no-repeat,
+    linear-gradient(var(--fill) 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat,
+    linear-gradient(var(--fill) 0 0) center / 100% calc(100% - 16px) no-repeat;
+}
+
 /* Plaquinha com o nome de quem fala, encaixada na borda da caixa. */
 .plate {
+  --fill: var(--card-ink);
   position: relative;
   z-index: 1;
   width: fit-content;
   max-width: calc(100% - 2rem);
   margin: 0 0 -0.875rem 1rem;
   padding: 4px;
-  background: var(--card-ink);
 }
 
 .plate-body {
   --icon-size: 1.25rem;
+  --fill: var(--plate-bg);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.875rem 0.375rem;
-  background: var(--plate-bg);
   color: var(--plate-fg);
 }
 
@@ -63,27 +76,51 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-.frame,
-.edge {
+.frame {
+  --fill: var(--card-ink);
+  --ring: 4px;
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 4px;
+  padding: calc(4px + var(--ring));
 }
 
-.frame {
-  background: var(--card-ink);
+:host([data-tier='gold']) .frame,
+:host([data-tier='legendary']) .frame {
+  --ring: 8px;
 }
 
 .edge {
-  overflow: hidden;
-  background: var(--card-edge);
+  --fill: var(--card-edge);
+  position: absolute;
+  inset: 4px;
 }
 
-:host([data-tier='gold']) .edge,
-:host([data-tier='legendary']) .edge {
-  padding: 8px;
+/* A moldura que brilha é um retângulo comum, e os degraus dos cantos são pintados por cima. */
+.shine {
+  overflow: hidden;
+}
+
+.shine::before,
+.shine::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.shine::after {
+  --corner: linear-gradient(var(--card-ink) 0 0);
+  background:
+    var(--corner) 0 0 / 8px 4px,
+    var(--corner) 0 0 / 4px 8px,
+    var(--corner) 100% 0 / 8px 4px,
+    var(--corner) 100% 0 / 4px 8px,
+    var(--corner) 0 100% / 8px 4px,
+    var(--corner) 0 100% / 4px 8px,
+    var(--corner) 100% 100% / 8px 4px,
+    var(--corner) 100% 100% / 4px 8px;
+  background-repeat: no-repeat;
 }
 
 /* Bisel da moldura dourada: luz em cima, sombra embaixo. */
@@ -95,14 +132,27 @@ h3 {
   );
 }
 
+/* Reflexo que atravessa a moldura dourada de tempos em tempos. */
+:host([data-tier='gold']) .shine::before {
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    #fff3cf 38% 42%,
+    transparent 42% 45%,
+    #fff 45% 57%,
+    transparent 57%
+  );
+  transform: translateX(-100%);
+}
+
 .body {
+  --fill: var(--card-bg);
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 0.75rem;
   padding: 1.5rem 1rem 0.875rem;
-  background: var(--card-bg);
   color: var(--card-fg);
 }
 
@@ -200,14 +250,16 @@ time {
   font-style: italic;
 }
 
-/* Folha holográfica: faixas duras que correm por trás da moldura. Só `transform` anima. */
-.holo {
+/*
+ * Folha holográfica: faixas duras que correm por trás do recado e só aparecem na moldura. Um período
+ * tem 320px, e a sobra dos lados cobre a inclinação do cartão mais alto.
+ */
+.holo::before {
   --holo-1: var(--md-tertiary);
   --holo-2: var(--md-primary);
   --holo-3: var(--md-secondary);
   --holo-4: #8ab8ff;
-  position: absolute;
-  inset: 0 -40rem;
+  inset: 0 -15rem 0 -35rem;
   background: repeating-linear-gradient(
     90deg,
     var(--holo-1) 0 40px,
@@ -223,16 +275,24 @@ time {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .holo {
-    animation: holo 6s linear infinite paused;
+  /* Só existe com o cartão na tela: pausada, ainda prenderia uma camada da GPU por cartão. */
+  .shine[data-onscreen]::before {
+    animation: gleam 6s linear var(--shine-delay, 0s) infinite;
   }
 
-  .holo[data-onscreen] {
-    animation-play-state: running;
+  .holo[data-onscreen]::before {
+    animation-name: holo;
   }
 
-  :host-context([data-still]) .holo {
+  :host-context([data-still]) .shine[data-onscreen]::before {
     animation-play-state: paused;
+  }
+}
+
+@keyframes gleam {
+  30%,
+  to {
+    transform: translateX(100%);
   }
 }
 

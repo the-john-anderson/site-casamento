@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from itertools import pairwise
 from typing import Annotated, Final, Literal, NewType, Self
 from uuid import UUID
 
@@ -25,6 +26,10 @@ OrderId = NewType("OrderId", UUID)
 MuralEntryId = NewType("MuralEntryId", UUID)
 OutboxId = NewType("OutboxId", UUID)
 
+# Versão vigente dos Termos de Uso e da Política de Privacidade. Muda junto com a do frontend (core/legal/legal.ts).
+PRIVACY_VERSION: Final = "2026-12-24"
+# Assina o recado de quem não informou apelido. O nome civil do pagador nunca entra no lugar.
+ANONYMOUS_NICKNAME: Final = "Anônimo"
 # O Asaas aceita até 21 parcelas em Visa e Mastercard e até 12 nas outras bandeiras.
 MAX_INSTALLMENTS: Final = 21
 MAX_INSTALLMENTS_OTHER_BRANDS: Final = 12
@@ -60,7 +65,10 @@ class PaymentMethod(StrEnum):
 
 
 class ImmortalTier(StrEnum):
+    """Nível do recado. `none` é o pedido sem recado: não soma nada e nunca vai para o mural."""
+
     NONE = "none"
+    COMMON = "common"
     GOLD = "gold"
     LEGENDARY = "legendary"
 
@@ -89,6 +97,8 @@ class EmailKind(StrEnum):
 
 # --- Catálogo -----------------------------------------------------------------------------------------------------
 
+_PAID_TIERS: Final = (ImmortalTier.COMMON, ImmortalTier.GOLD, ImmortalTier.LEGENDARY)
+
 
 class Category(DomainModel):
     id: Slug
@@ -107,7 +117,7 @@ class CatalogItem(DomainModel):
     name: CatalogText
     description: CatalogText
     price: Annotated[Money, Field(gt=0)]
-    sprite: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]+\.webp$")]
+    sprite: Slug
     captions: Annotated[tuple[Caption, ...], Field(min_length=1)]
     overkill_caption: CatalogText
     upsell: bool
@@ -131,7 +141,7 @@ class Chip(DomainModel):
 
 
 class ImmortalOffer(DomainModel):
-    id: Literal[ImmortalTier.GOLD, ImmortalTier.LEGENDARY]
+    id: Literal[ImmortalTier.COMMON, ImmortalTier.GOLD, ImmortalTier.LEGENDARY]
     name: CatalogText
     price: Annotated[Money, Field(gt=0)]
     description: CatalogText
@@ -159,8 +169,12 @@ class Catalog(DomainModel):
                     "toda categoria precisa de itens e todo item, de uma categoria existente",
                 ),
                 (
-                    sorted(offer.id for offer in self.immortal_tiers) != [ImmortalTier.GOLD, ImmortalTier.LEGENDARY],
-                    "são exatamente dois recados imortais: gold e legendary",
+                    tuple(offer.id for offer in self.immortal_tiers) != _PAID_TIERS,
+                    "os recados são exatamente três, nesta ordem: common, gold e legendary",
+                ),
+                (
+                    not _is_increasing([offer.price for offer in self.immortal_tiers]),
+                    "o preço do recado precisa subir a cada nível",
                 ),
             )
             if failed
@@ -178,6 +192,10 @@ class Catalog(DomainModel):
 
 def _has_duplicates(values: list[str]) -> bool:
     return len(set(values)) != len(values)
+
+
+def _is_increasing(values: list[Decimal]) -> bool:
+    return all(low < high for low, high in pairwise(values))
 
 
 # --- Pedido recebido do convidado ---------------------------------------------------------------------------------
@@ -279,9 +297,13 @@ class CardPayment(DomainModel):
 
 
 class PlaceOrder(DomainModel):
-    nickname: RawText
-    message: RawText | None = None
     immortal_tier: ImmortalTier = ImmortalTier.NONE
+    message: RawText | None = None
+    # Em branco vale como ausente, por isso não tem tamanho mínimo.
+    nickname: Annotated[str, StringConstraints(max_length=_RAW_TEXT_MAX)] | None = None
+    privacy_version: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    # O total que a tela mostrou. Se o preço de um recado mudou depois, o pedido é recusado, e não cobrado diferente.
+    expected_total: Money | None = None
     lines: Annotated[tuple[LineInput, ...], Field(min_length=1, max_length=100)]
     payer: Payer
     payment: Annotated[PixPayment | CardPayment, Field(discriminator="method")]
@@ -291,7 +313,7 @@ class PlaceOrder(DomainModel):
     def _check_unique_items(cls, value: tuple[LineInput, ...]) -> tuple[LineInput, ...]:
         if _has_duplicates([line.item_id for line in value]):
             code = "duplicate_item"
-            raise PydanticCustomError(code, "Cada item só pode aparecer uma vez na Mochila.")
+            raise PydanticCustomError(code, "Cada presente só pode aparecer uma vez no pedido.")
         return value
 
     @property
@@ -327,7 +349,7 @@ class Order(DomainModel):
     id: OrderId
     status: OrderStatus
     charge_state: ChargeState
-    nickname: str
+    nickname: str | None
     message: str | None
     immortal_tier: ImmortalTier
     lines: tuple[OrderLine, ...]
@@ -335,13 +357,18 @@ class Order(DomainModel):
     immortal_total: Money
     method: PaymentMethod
     installments: int
-    payer_name: str
-    payer_email: str
+    # Só ficam nulos depois da anonimização.
+    payer_name: str | None
+    payer_email: str | None
     gateway_payment_id: str | None = None
     gateway_installment_id: str | None = None
     pix: PixCode | None = None
     created_at: datetime
     paid_at: datetime | None = None
+    # Nulos nos pedidos anteriores ao aceite dos Termos e da Política.
+    privacy_version: str | None = None
+    privacy_accepted_at: datetime | None = None
+    anonymized_at: datetime | None = None
 
     @property
     def total(self) -> Decimal:

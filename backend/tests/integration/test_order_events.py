@@ -132,7 +132,7 @@ async def test_stream_needs_the_cookie(world: World) -> None:
 async def test_pings_and_the_time_limit(world: World) -> None:
     placed = await _place(world)
     streams = replace(world.streams, ping_seconds=0.02, max_seconds=0.07)
-    app = OrderEventsResponse(streams, placed.order.id, client_key="a")
+    app = OrderEventsResponse(streams, placed.order.id, client_ip="192.0.2.1")
     async with _open(app, placed) as stream:
         assert await stream.next() == PENDING
         assert await stream.next() == ": ping\n\n"
@@ -142,7 +142,7 @@ async def test_pings_and_the_time_limit(world: World) -> None:
 async def test_a_change_seen_only_by_the_database_still_arrives(world: World) -> None:
     """Outro processo pode ter gravado a mudança: a leitura de cada ping cobre um aviso perdido."""
     placed = await _place(world)
-    app = OrderEventsResponse(replace(world.streams, ping_seconds=0.02), placed.order.id, client_key="a")
+    app = OrderEventsResponse(replace(world.streams, ping_seconds=0.02), placed.order.id, client_ip="192.0.2.1")
     async with _open(app, placed) as stream:
         assert await stream.next() == PENDING
         async with world.database.transaction() as connection:

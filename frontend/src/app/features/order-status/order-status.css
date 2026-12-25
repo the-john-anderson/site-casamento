@@ -1,19 +1,35 @@
+/* A chuva de pixels da confirmação passa da borda no celular e faria a página rolar de lado. */
+:host {
+  display: block;
+  overflow-x: clip;
+}
+
 .order {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
   max-width: 56rem;
-  padding-block: 2.5rem 5rem;
+  padding-block: 2.5rem calc(5rem + var(--pm-pills-bottom));
 }
 
-.hp {
+.sheet {
   display: grid;
-  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1.5rem 1.25rem;
+  line-height: 1.55;
 }
 
-.hp [role='status'] {
-  font-family: var(--font-display);
-  font-size: var(--text-label);
+header,
+.progress {
+  display: grid;
+  gap: 0.75rem;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 /* Foco levado por código, para leitores de tela: não é um controle. */
@@ -22,14 +38,65 @@ h1:focus {
   box-shadow: none;
 }
 
-.no-code {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
+.secure {
+  --icon-size: 1.125rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.secure app-pay-icon {
+  color: var(--md-secondary);
+}
+
+.progress p {
+  font-weight: 600;
 }
 
 .trouble {
   color: var(--md-error);
+}
+
+.track {
+  position: relative;
+  overflow: hidden;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--md-outline-variant);
+}
+
+.track::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--md-primary);
+  content: '';
+  animation: sweep 1.8s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track::after {
+    animation: none;
+  }
+}
+
+.no-code {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
 }
 
 .sandbox {
@@ -37,47 +104,69 @@ h1:focus {
   justify-items: start;
   gap: 0.75rem;
   padding: 1rem 1.25rem;
-  border: 3px dashed var(--md-secondary);
-  border-radius: 0.5rem 1.5rem 0.5rem 1.5rem;
+  border: 1.5px dashed var(--md-outline);
+  border-radius: 0.625rem;
+  font-size: var(--text-caption);
+}
+
+details {
+  border-top: 1px solid var(--md-outline-variant);
 }
 
 summary {
+  display: list-item;
   min-height: var(--pm-touch);
-  padding-block: 0.625rem;
+  padding-block: 0.75rem;
   font-weight: 600;
+  cursor: pointer;
 }
 
-details ul {
+dl {
   display: grid;
   gap: 0.5rem;
   max-width: 34rem;
 }
 
-details li {
+dl div {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
 }
 
-details li span:last-child {
+dt {
+  min-width: 0;
+  color: var(--md-on-surface-variant);
+}
+
+dd {
   flex-shrink: 0;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .ending {
-  --frame-padding: 2rem 1.5rem;
-  --icon-size: 4rem;
+  --icon-size: 2.75rem;
+  justify-items: center;
+  gap: 1rem;
   width: 100%;
-  max-width: 40rem;
+  max-width: 36rem;
   margin-inline: auto;
+  padding: 2.25rem 1.5rem;
   text-align: center;
 }
 
-.ending pm-icon {
-  margin: 0 auto 1rem;
-  color: var(--md-tertiary);
+.ending app-pay-icon {
+  color: var(--md-primary);
 }
 
 .ending p {
-  margin-block: 0.75rem 1.5rem;
+  max-width: 48ch;
+  margin-bottom: 0.5rem;
+  color: var(--md-on-surface-variant);
+}
+
+@media (width >= 40rem) {
+  .sheet {
+    padding: 2.25rem;
+  }
 }

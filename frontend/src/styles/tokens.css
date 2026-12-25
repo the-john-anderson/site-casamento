@@ -93,16 +93,44 @@
   --motion-effects-fast: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
   --motion-effects: 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
 
-  /* Camadas. O mudo mora na barra superior e fica sempre acima do overlay. */
+  /* Camadas. A tela PRESS START cobre tudo, inclusive as pílulas e os avisos. */
   --z-sticky: 10;
-  --z-overlay: 40;
-  --z-topbar: 50;
-  --z-toast: 60;
-  --z-skip: 70;
+  --z-pills: 40;
+  --z-toast: 50;
+  --z-skip: 60;
+  --z-gate: 70;
 
-  --pm-topbar-height: 4rem;
+  /*
+   * Faixas da tela que as pílulas ocupam: quem fixa algo ou rola até um título desconta. Fora da
+   * página inicial elas rolam com o conteúdo e não ocupam nada. `-row` é a altura da fileira.
+   */
+  --pm-pills-row: calc(4.25rem + env(safe-area-inset-top));
+  --pm-pills-top: 0rem;
+  --pm-pills-bottom: 0rem;
+  /* Respiro entre a faixa do topo e o destino de uma âncora. */
+  --pm-anchor-gap: calc(var(--pm-pills-top) + 1rem);
   --pm-touch: 2.75rem;
   --pm-page: 72rem;
+}
+
+:root:has(app-pills[data-place='home']) {
+  --pm-pills-top: var(--pm-pills-row);
+  --pm-pills-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+/* Em tela larga a navegação sobe para a fileira do topo. */
+@media (width >= 40rem) {
+  :root:has(app-pills[data-place='home']) {
+    --pm-pills-bottom: 0rem;
+  }
+}
+
+/* Com 400% de zoom elas também rolam com a página inicial. */
+@media (height < 20rem) and (width < 35rem) {
+  :root:has(app-pills[data-place='home']) {
+    --pm-pills-top: 0rem;
+    --pm-pills-bottom: 0rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

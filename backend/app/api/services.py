@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from app.application.orders import OrderQueries
     from app.application.payment_events import PaymentEventService
     from app.application.pix_recovery import PixRecovery
-    from app.infra.security.rate_limit import SlidingWindowLimiter
+    from app.infra.security.rate_limit import ClientLimiter
 
 type ClientIpResolver = Callable[[str | None, Headers], str]
 type AdminAuthenticate = Callable[[str | None], Awaitable[str]]
@@ -38,10 +38,10 @@ class ApiOptions:
 
 @dataclass(frozen=True, slots=True)
 class RateLimits:
-    """Por IP: um limite geral e outro, estrito, para fechar pedidos (freia teste de cartão roubado)."""
+    """Por cliente: um limite geral e outro, estrito, para fechar pedidos (freia teste de cartão roubado)."""
 
-    requests: SlidingWindowLimiter
-    orders: SlidingWindowLimiter
+    requests: ClientLimiter
+    orders: ClientLimiter
 
 
 @dataclass(frozen=True, slots=True)

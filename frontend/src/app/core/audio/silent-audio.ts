@@ -1,41 +1,42 @@
 import { inject, Service, signal } from '@angular/core';
 
-import { type AudioService } from './audio-service';
-import { MutePreference } from './mute-preference';
+import { AudioPreference } from './audio-preference';
+import { AudioService } from './audio-service';
 
-/** Dublê sem som para testes: guarda só o estado de mudo e de desbloqueio. */
+/** Dublê sem som para o prerender e os testes: guarda só as preferências e o desbloqueio. */
 @Service()
-export class SilentAudio implements AudioService {
-  private readonly preference = inject(MutePreference);
+export class SilentAudio extends AudioService {
+  private readonly preference = inject(AudioPreference);
   private readonly unlockedState = signal(false);
-  readonly muted = this.preference.muted;
-  readonly unlocked = this.unlockedState.asReadonly();
+  override readonly muted = this.preference.muted;
+  override readonly musicMuted = this.preference.musicMuted;
+  override readonly unlocked = this.unlockedState.asReadonly();
 
-  unlock(): void {
+  override preload(): void {
+    // Sem som.
+  }
+
+  override powerOn(): void {
     this.unlockedState.set(true);
   }
 
-  toggleMute(): void {
-    this.preference.toggle();
+  override toggleMute(): void {
+    this.preference.toggleMute();
   }
 
-  playClick(): void {
+  override toggleMusic(): void {
+    this.preference.toggleMusic();
+  }
+
+  override play(): void {
     // Sem som.
   }
 
-  playCoin(): void {
+  override playCoin(): void {
     // Sem som.
   }
 
-  playAddToBag(): void {
-    // Sem som.
-  }
-
-  playLevelUp(): void {
-    // Sem som.
-  }
-
-  startBgm(): void {
+  override setScene(): void {
     // Sem som.
   }
 }

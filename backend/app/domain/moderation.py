@@ -24,6 +24,7 @@ _EMOJI_PLANE: Final = range(0x1F000, 0x1FB00)
 _MAX_STACKED_MARKS: Final = 2
 _MIN_SUSPICIOUS_MARKS: Final = 6
 
+_NO_LINKS: Final = "Links não são permitidos no mural. Se for só um ponto final, deixe um espaço depois dele."
 _HTML_TAG: Final = re.compile(r"<(?:!|[/?]?[a-z])", re.IGNORECASE)
 
 # Letras de outros alfabetos e versaletes idênticos às latinas, e sinais que parecem um ponto.
@@ -101,6 +102,19 @@ _ALWAYS_LINK: Final = re.compile(
 )
 # "Felicidades.Com amor" é português sem espaço: só "Com", com inicial maiúscula e seguido de palavra, escapa.
 _DOMAIN: Final = re.compile(rf"{_LABEL_END}\s*(?<!\.)\.(?P<tld>{_TLDS})(?![^\W_])(?P<next>\s+[^\W\d_])?", re.IGNORECASE)
+# Um ponto colado entre duas palavras é um endereço, exista ou não o domínio na lista acima, a menos que a segunda
+# palavra costume começar frase. As que também são domínio (me, de, eu) seguem a regra de _WORD_TLDS.
+_GLUED_DOT: Final = re.compile(r"(?P<label>[^\W_]+)\.(?P<word>[a-z]{2,24})(?![^\W_])", re.IGNORECASE)
+_SENTENCE_STARTS: Final = re.compile(
+    r"abracos?|agora|ah|ai|ainda|alem|amei|amem|amo|amor(?:es)?|aos?|aqui|as|ate|bem|beij(?:ao|os?)|bo[am]s?|bons|"
+    r"cada|casal|chega|com|como|contem|d[aeo]s?|deixa|depois|desde|desej(?:o|amos)|deus|dias?|el[ae]s?|em|entao|era|"
+    r"ess[ae]s?|est[ae]|estou|eita|eu|faz|felicidades?|feliz(?:es)?|festa|foi|foram|gente|grande|grat[ao]|hoje|ja|k{2,}|"
+    r"lind[ao]s?|lol|mais|mal|mas|me|melhor|meus?|minha|muit[ao]s?|n[ao]s?|nada|nao|nem|ness[ae]|noss[ao]|nunca|"
+    r"obrigad[ao]|oi|olha|onde|os|ou|para|parabens|pel[ao]s?|pena|por|porque|pq|pra|quando|que|quem|quero|r?srs|sao|"
+    r"saudades?|saude|se|sejam?|sempre|ser|seus?|sim|so|sou|suas?|tanto|te|tem|tenham|ti|tod[ao]s?|tudo|uma?|vai|valeu|"
+    r"vamos|vao|vcs?|vem|vida|viv[ae]m?|voces?|vou|vovo",
+    re.IGNORECASE,
+)
 # "no ponto com farofa" é receita; "lojinha ponto com" é endereço.
 _SPELLED_DOMAIN: Final = re.compile(r"\b(?P<word>[^\W_]+)[\s_-]+ponto[\s_-]+(?:com|net|org)\b", re.IGNORECASE)
 _WORDS_BEFORE_PONTO: Final = frozenset(
@@ -146,9 +160,10 @@ def clean_message(raw: str, *, max_length: int) -> str:
     return _check(text, field="message", max_length=max_length)
 
 
-def clean_nickname(raw: str, *, max_length: int) -> str:
+def clean_nickname(raw: str, *, max_length: int) -> str | None:
+    """O apelido é opcional: em branco vale como ausente."""
     text = _normalise(raw, field="nickname", allow_newlines=False)
-    return _check(text, field="nickname", max_length=max_length)
+    return _check(text, field="nickname", max_length=max_length) if text else None
 
 
 def _normalise(raw: str, *, field: str, allow_newlines: bool) -> str:
@@ -162,7 +177,7 @@ def _normalise(raw: str, *, field: str, allow_newlines: bool) -> str:
         if _is_forbidden(char):
             raise _rejected(field, "Tire os caracteres invisíveis ou de controle do texto.")
     if _has_stacked_marks(text):
-        raise _rejected(field, "Esse texto tem acentos demais empilhados. Nada de invocar entidades no mural.")
+        raise _rejected(field, "Este texto tem acentos empilhados demais. Use a acentuação normal.")
     return text
 
 
@@ -174,9 +189,9 @@ def _check(text: str, *, field: str, max_length: int) -> str:
         message = f"Use no máximo {max_length} caracteres."
         raise InvalidInputError(errors=(FieldError(field, message),))
     if _HTML_TAG.search(unicodedata.normalize("NFKC", text)):
-        raise _rejected(field, "Nada de código HTML por aqui, só texto e carinho.")
+        raise _rejected(field, "O texto não pode ter código HTML.")
     if contains_link(text):
-        raise _rejected(field, "Links não são permitidos no mural.")
+        raise _rejected(field, _NO_LINKS)
     return text
 
 
@@ -224,6 +239,8 @@ def contains_link(text: str) -> bool:
     # Sem acentos aqui: "site.cọm" engana o olho, e nenhuma palavra acentuada em português vira um destes TLDs.
     if any(not _starts_sentence(match) for match in _DOMAIN.finditer(_fold(text, keep_accents=False))):
         return True
+    if any(_is_glued_domain(match) for match in _GLUED_DOT.finditer(folded)):
+        return True
     return any(match["word"].casefold() not in _WORDS_BEFORE_PONTO for match in _SPELLED_DOMAIN.finditer(folded))
 
 
@@ -232,6 +249,12 @@ def _fold(text: str, *, keep_accents: bool) -> str:
     decomposed = unicodedata.normalize("NFKC" if keep_accents else "NFKD", text.translate(_CONFUSABLES))
     letters = "".join(char for char in decomposed if unicodedata.category(char)[0] != "M")
     return _BRACKETED_DOT.sub(".", letters.translate(_CONFUSABLES))
+
+
+def _is_glued_domain(match: re.Match[str]) -> bool:
+    """Escapam o começo de frase, a palavra com inicial maiúscula ("vocês.Laila") e a lista numerada ("1.Amor")."""
+    label, word = match["label"], match["word"]
+    return not (label.isdecimal() or word.istitle() or _SENTENCE_STARTS.fullmatch(word))
 
 
 def _starts_sentence(match: re.Match[str]) -> bool:

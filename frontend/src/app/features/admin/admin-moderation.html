@@ -24,7 +24,7 @@
             <h3 dir="auto">{{ entry.nickname }}</h3>
             <p class="soft">
               {{ entry.published_at | fullDate: 'short' }}
-              @if (entry.tier !== 'none') {
+              @if (entry.tier !== 'common') {
                 <span class="tag">
                   <pm-icon name="crown" />{{ entry.tier === 'gold' ? 'Dourado' : 'Lendário' }}
                 </span>
@@ -64,9 +64,9 @@
       }
     </ul>
   } @else if (feed.loaded()) {
-    <p class="mt-4">Nenhum recado para moderar. A família está se comportando, por enquanto.</p>
+    <p class="mt-4">Nenhum recado publicado para moderar.</p>
   } @else if (!feed.error()) {
-    <p class="mt-4" role="status">Lendo os recados...</p>
+    <p class="mt-4" role="status">Carregando recados...</p>
   }
 
   @if (feed.error(); as error) {
@@ -92,7 +92,7 @@
       <strong dir="auto">{{ entry.nickname }}</strong> escreveu:
     </p>
     <blockquote class="message" dir="auto">{{ entry.message }}</blockquote>
-    @if (entry.tier !== 'none') {
+    @if (entry.tier !== 'common') {
       <p>Este é um Recado Imortal: a pessoa pagou pelo destaque.</p>
     }
   }

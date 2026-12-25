@@ -14,7 +14,7 @@ from app.api.application import create_app
 from app.composition import build_services
 from app.domain.models import ImmortalTier
 from app.infra.config import Settings
-from tests.factories import card_payment, pix_payload
+from tests.factories import WITHOUT_MESSAGE, card_payment, pix_payload
 from tests.live_server import live_server
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ WITH_INPUT: Final = (
     "GET /api/orders/{order_id}",
     "GET /api/orders/{order_id}/events",
     "GET /api/admin/orders",
+    "DELETE /api/admin/orders/{order_id}/personal-data",
     "GET /api/admin/mural",
     "PATCH /api/admin/mural/{entry_id}",
     PLACE_ORDER,
@@ -122,10 +123,16 @@ def test_valid_requests(operations: dict[str, Operation], label: str) -> None:
 def test_accepted_orders_answer_as_published(operations: dict[str, Operation]) -> None:
     make_case = operations[PLACE_ORDER].Case
 
-    @given(amount=AMOUNTS, payment=st.sampled_from(PAYMENTS), tier=st.sampled_from(ImmortalTier))
-    def buy(amount: str, payment: object, tier: ImmortalTier) -> None:
+    @given(
+        amount=AMOUNTS,
+        payment=st.sampled_from(PAYMENTS),
+        tier=st.sampled_from(ImmortalTier),
+        nickname=st.sampled_from(["Tia do Pavê", None]),
+    )
+    def buy(amount: str, payment: object, tier: ImmortalTier, nickname: str | None) -> None:
         lines = [{"item_id": "sofa-soneca", "amount": amount}]
-        body = pix_payload(lines=lines, payment=payment, immortal_tier=tier)
+        mural = WITHOUT_MESSAGE if tier is ImmortalTier.NONE else {"immortal_tier": tier, "nickname": nickname}
+        body = pix_payload(lines=lines, payment=payment, **mural)
         headers = {"Idempotency-Key": str(uuid4())}
         assert _send(make_case(headers=headers, body=body, media_type="application/json")) == 201
 

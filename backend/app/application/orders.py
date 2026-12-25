@@ -16,8 +16,7 @@ class OrderQueries:
 
     async def authorize(self, order_id: OrderId, token: str | None) -> None:
         """Pedido inexistente e credencial errada dão o mesmo 404, para não revelar quais ids existem."""
-        hashes = await self._orders.token_hashes(order_id)
-        if token is None or not token_matches(token, hashes):
+        if token is None or not token_matches(token, await self._orders.token_hashes(order_id)):
             raise NotFoundError
 
     async def get(self, order_id: OrderId, token: str | None) -> Order:

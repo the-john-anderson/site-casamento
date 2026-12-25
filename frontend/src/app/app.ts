@@ -1,26 +1,67 @@
-import { ViewportScroller } from '@angular/common';
-import { afterNextRender, Component, type ElementRef, inject, viewChild } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Location } from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  DOCUMENT,
+  type ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
-import { MutePreference } from './core/audio/mute-preference';
+import { AudioPreference } from './core/audio/audio-preference';
+import { MusicDirector } from './core/audio/music-director';
+import { Stage } from './core/stage/stage';
 import { MochilaStore } from './core/state/mochila.store';
 import { SnackbarRegion } from './shared';
-import { TopBar } from './shell/top-bar';
+import { Footer } from './shell/footer';
+import { Pills, type Place } from './shell/pills';
 
-const ANCHOR_OFFSET_PX = 80;
+const PLACES: ReadonlyMap<string, Place> = new Map([
+  ['', 'home'],
+  ['/', 'home'],
+  ['/lojinha', 'home'],
+  ['/mural', 'home'],
+  ['/mochila', 'bag'],
+]);
+
+function placeOf(url: string): Place {
+  return PLACES.get(url.replace(/[?#].*$/, '')) ?? 'page';
+}
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, SnackbarRegion, TopBar],
+  imports: [Footer, Pills, RouterOutlet, SnackbarRegion],
   template: `
-    <a class="skip" href="#conteudo" (click)="skipToContent($event)">Pular para o conteúdo</a>
-    <app-top-bar />
+    <a
+      class="skip"
+      href="#conteudo"
+      [hidden]="stage.gateOpen()"
+      [attr.inert]="stage.gateOpen() ? '' : null"
+      (click)="skipToContent($event)"
+      >Pular para o conteúdo</a
+    >
+    <app-pills
+      [place]="place()"
+      [hidden]="stage.gateOpen()"
+      [attr.inert]="stage.gateOpen() ? '' : null"
+    />
     <main #main id="conteudo" tabindex="-1">
       <router-outlet />
     </main>
-    <pm-snackbar-region />
+    <app-footer [hidden]="stage.gateOpen()" [attr.inert]="stage.gateOpen() ? '' : null" />
+    <pm-snackbar-region [hidden]="stage.gateOpen()" [attr.inert]="stage.gateOpen() ? '' : null" />
   `,
   styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
     .skip {
       position: fixed;
       top: 0.5rem;
@@ -37,21 +78,43 @@ const ANCHOR_OFFSET_PX = 80;
       transform: translateY(-200%);
     }
     main {
-      min-height: calc(100dvh - var(--pm-topbar-height));
+      flex: 1;
     }
   `,
 })
 export class App {
+  protected readonly stage = inject(Stage);
+  /** Lido do endereço, e não do roteador, para o primeiro render bater com o HTML do servidor. */
+  protected readonly place = signal(placeOf(inject(Location).path()));
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  private readonly document = inject(DOCUMENT);
 
   constructor() {
     const mochila = inject(MochilaStore);
-    const mute = inject(MutePreference);
-    inject(ViewportScroller).setOffset([0, ANCHOR_OFFSET_PX]);
+    const audio = inject(AudioPreference);
+    const injector = inject(Injector);
+    inject(MusicDirector);
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ id, urlAfterRedirects }) => {
+        this.place.set(placeOf(urlAfterRedirects));
+        // A primeira navegação é o próprio carregamento: ali o foco fica com o navegador.
+        if (id > 1) {
+          afterNextRender(
+            () => {
+              this.rescueFocus();
+            },
+            { injector },
+          );
+        }
+      });
     // Depois da hidratação, para o HTML pré-renderizado bater com o primeiro render do cliente.
     afterNextRender(() => {
       mochila.restore();
-      mute.restore();
+      audio.restore();
     });
   }
 
@@ -59,5 +122,13 @@ export class App {
   protected skipToContent(event: Event): void {
     event.preventDefault();
     this.main().nativeElement.focus();
+  }
+
+  /** O link clicado some com a página anterior: sem isto o teclado recomeçaria do topo do site. */
+  private rescueFocus(): void {
+    const { activeElement, body } = this.document;
+    if (activeElement === null || activeElement === body) {
+      this.main().nativeElement.focus({ preventScroll: true });
+    }
   }
 }

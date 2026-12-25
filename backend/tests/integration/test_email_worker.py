@@ -29,7 +29,7 @@ class FakeMail:
     delivered: anyio.Event = field(default_factory=anyio.Event)
 
     def compose(self, email: OutboxEmail, order: Order) -> EmailMessage | None:
-        if not self.has_recipient:
+        if not self.has_recipient or order.payer_email is None:
             return None
         return EmailMessage(
             id=email.id, kind=email.kind, to=(order.payer_email,), subject="Oi", html="<p>Oi</p>", text="Oi"
@@ -49,7 +49,9 @@ async def _paid_order(world: World) -> None:
 
 
 def _worker(world: World, mail: FakeMail) -> EmailOutboxWorker:
-    return EmailOutboxWorker(outbox=world.outbox, orders=world.orders, composer=mail, service=mail)
+    return EmailOutboxWorker(
+        outbox=world.outbox, orders=world.orders, composer=mail, service=mail, order_locks=world.order_locks
+    )
 
 
 async def _pending(world: World, *, after: timedelta) -> int:

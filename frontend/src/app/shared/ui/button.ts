@@ -55,7 +55,7 @@ export class Button {
             event.preventDefault();
             event.stopImmediatePropagation();
           } else {
-            audio.playClick();
+            audio.play('click');
           }
         },
         { capture: true, signal: listeners.signal },

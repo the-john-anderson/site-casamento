@@ -49,6 +49,9 @@ services:
       context: ./frontend
       args:
         SITE_URL: ${SITE_URL:-http://127.0.0.1:8080}
+        LEGAL_CONTROLLER_NAME: ${LEGAL_CONTROLLER_NAME:-}
+        LEGAL_CONTROLLER_DOCUMENT: ${LEGAL_CONTROLLER_DOCUMENT:-}
+        LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
     image: pokemart-frontend:local
     depends_on:
       backend:

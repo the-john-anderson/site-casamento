@@ -1,10 +1,10 @@
 <div #stage class="stage">
   <div class="window">
-    <pm-sprite class="ghost" [file]="item().sprite" [size]="96" />
+    <pm-sprite class="ghost" [name]="item().sprite" [size]="96" />
     <pm-sprite
       class="share"
       [style.--missing.%]="100 - state().sliderValue()"
-      [file]="item().sprite"
+      [name]="item().sprite"
       [size]="96"
     />
     <pm-pixel-burst />

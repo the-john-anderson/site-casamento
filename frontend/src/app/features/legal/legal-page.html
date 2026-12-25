@@ -1,0 +1,43 @@
+<article aria-labelledby="titulo">
+  <header>
+    <h1 id="titulo">{{ heading() }}</h1>
+    <ng-content select="[legalLead]" />
+    <p class="version" data-testid="legal-version">
+      Versão {{ version }}, em vigor desde
+      <time [attr.datetime]="version">{{ versionDate }}</time>
+    </p>
+    <p class="sibling">
+      Leia também: <a [routerLink]="siblingPath()">{{ siblingLabel() }}</a>
+    </p>
+
+    @if (controller.missingFields.length > 0) {
+      <div class="unfilled" role="note" data-testid="legal-config-warning">
+        <p><strong>Página incompleta. Não publique assim.</strong></p>
+        <p>
+          Falta dizer quem responde pelos dados e como falar com essa pessoa. Preencha
+          @for (field of controller.missingFields; track field; let last = $last) {
+            <code>{{ field }}</code>{{ last ? '' : ' e ' }}
+          }
+          e gere o site de novo. O passo a passo está em <code>docs/DEPLOY.md</code>.
+        </p>
+      </div>
+    }
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Índice">
+      <p class="toc-title">Nesta página</p>
+      <ol>
+        @for (item of toc(); track item.id; let position = $index) {
+          <li>
+            <a [routerLink]="[]" [fragment]="item.id">{{ position + 1 }}. {{ item.label }}</a>
+          </li>
+        }
+      </ol>
+    </nav>
+
+    <div class="content">
+      <ng-content />
+    </div>
+  </div>
+</article>

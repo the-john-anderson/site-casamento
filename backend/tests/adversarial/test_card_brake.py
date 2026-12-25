@@ -1,5 +1,6 @@
 """Freio geral de cartões recusados: segura o teste de cartão roubado sem parar o Pix nem os pedidos já feitos."""
 
+import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 from uuid import uuid4
@@ -7,7 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from app.domain.errors import PaymentDeclinedError
+from app.domain.errors import PaymentAmbiguousError, PaymentDeclinedError, PaymentUnavailableError
 from app.infra.security.rate_limit import SlidingWindowCardBrake
 from tests.adversarial.production import Production, running_production
 from tests.adversarial.support import ScriptedGateway, as_object, assert_problem, order_id_of, submit
@@ -68,6 +69,42 @@ async def test_too_many_declines_pause_the_card_and_point_to_pix(shop: Shop, cap
     assert (await submit(shop.client, key=key, payment=card_payment())).status_code == 201
 
 
+async def test_cards_sent_at_the_same_time_do_not_slip_past_the_brake(shop: Shop) -> None:
+    """A recusa demora: contar só as que já voltaram deixaria passar tudo o que fosse enviado antes da primeira."""
+    arrived, bank = asyncio.Event(), asyncio.Event()
+
+    async def slow_bank(_order: Order) -> None:
+        if len(shop.gateway.attempts) >= LIMIT:
+            arrived.set()
+        _ = await bank.wait()
+
+    shop.gateway.before_charge = slow_bank
+    async with asyncio.timeout(10), asyncio.TaskGroup() as group:
+        sent = [group.create_task(submit(shop.client, payment=card_payment(DECLINED_CARD))) for _ in range(5 * LIMIT)]
+        _ = await arrived.wait()
+        # O Pix não espera vaga.
+        shop.gateway.before_charge = None
+        assert (await submit(shop.client)).status_code == 201
+        bank.set()
+    codes = [task.result().status_code for task in sent]
+    assert (codes.count(402), codes.count(429)) == (LIMIT, 4 * LIMIT)
+    _ = assert_problem(await submit(shop.client, payment=card_payment()), 429, "rate-limited")
+
+
+async def test_every_ending_of_a_charge_returns_its_place(shop: Shop) -> None:
+    failures = [PaymentUnavailableError(), PaymentUnavailableError(charge_possible=True), PaymentAmbiguousError()]
+    for turn in range(3 * LIMIT):
+        failure = failures[turn % len(failures)]
+
+        async def fail(_order: Order, failure: Exception = failure) -> None:
+            raise failure
+
+        shop.gateway.before_charge = fail
+        assert (await submit(shop.client, payment=card_payment())).status_code in {201, 503}
+    shop.gateway.before_charge = None
+    assert (await submit(shop.client, payment=card_payment())).status_code == 201
+
+
 async def test_the_pause_does_not_touch_orders_already_placed(shop: Shop) -> None:
     accepted, declined = str(uuid4()), str(uuid4())
     first = await submit(shop.client, key=accepted, payment=card_payment())
@@ -126,6 +163,17 @@ async def test_a_few_addresses_testing_many_cards_trip_the_brake(tmp_path: Path)
         codes = [await _pay_from(running, f"198.51.100.{turn % 3 + 1}") for turn in range(15)]
         assert codes == [402] * 12 + [429] * 3
         assert running.charges() == 12
+
+
+async def test_one_ipv6_customer_pauses_only_itself(tmp_path: Path) -> None:
+    """Um servidor alugado recebe 65 mil redes /64. Sozinho, ele não pode parar o cartão de todos os convidados."""
+    async with running_production(tmp_path, rate_limit_card_declines=30, rate_limit_orders=10) as running:
+        running.network.answers["payments"] = errors("invalid_creditCard")
+        codes = [await _pay_from(running, f"2001:db8:1:{turn:x}::1") for turn in range(20)]
+        assert codes == [402] * 10 + [429] * 10
+        running.network.answers["payments"] = reply(200, {"id": "pay_ok"})
+        assert await _pay_from(running, "2001:db8:2::1") == 201
+        assert await _pay_from(running, "198.51.100.7") == 201
 
 
 async def test_a_refused_payer_does_not_count_as_a_refused_card(tmp_path: Path) -> None:

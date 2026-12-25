@@ -17,6 +17,9 @@ services:
       POKEMART_RESEND_API_KEY: ${POKEMART_RESEND_API_KEY:?defina POKEMART_RESEND_API_KEY no .env}
       POKEMART_EMAIL_FROM: ${POKEMART_EMAIL_FROM:?defina POKEMART_EMAIL_FROM no .env}
       POKEMART_COUPLE_EMAILS: ${POKEMART_COUPLE_EMAILS:?defina POKEMART_COUPLE_EMAILS no .env}
+      # O recibo do convidado traz o mesmo endereço e o mesmo contato das páginas legais.
+      POKEMART_SITE_URL: ${SITE_URL:?defina SITE_URL no .env}
+      POKEMART_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:?defina LEGAL_CONTACT_EMAIL no .env}
       POKEMART_ADMIN_AUTH_MODE: cloudflare
       POKEMART_ADMIN_EMAILS: ${POKEMART_ADMIN_EMAILS:?defina POKEMART_ADMIN_EMAILS no .env}
       POKEMART_CF_ACCESS_TEAM_DOMAIN: ${POKEMART_CF_ACCESS_TEAM_DOMAIN:?defina POKEMART_CF_ACCESS_TEAM_DOMAIN no .env}
@@ -32,6 +35,9 @@ services:
     build:
       args:
         SITE_URL: ${SITE_URL:?defina SITE_URL no .env}
+        LEGAL_CONTROLLER_NAME: ${LEGAL_CONTROLLER_NAME:?defina LEGAL_CONTROLLER_NAME no .env}
+        LEGAL_CONTROLLER_DOCUMENT: ${LEGAL_CONTROLLER_DOCUMENT:-}
+        LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:?defina LEGAL_CONTACT_EMAIL no .env}
     # Nenhuma porta no servidor: só o cloudflared chega aqui.
     ports: !reset []
     networks: !override [internal, tunnel]

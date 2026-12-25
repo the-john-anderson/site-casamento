@@ -55,6 +55,11 @@ backup_once() {
   # Sobras de uma execução morta com SIGKILL.
   find "$BACKUP_DIR" -maxdepth 1 -type f -name '.tmp-*' -mmin +1440 -delete
 
+  # O disco é o mesmo do banco em uso: sem lugar para a cópia, a versão compactada e uma folga, melhor não começar.
+  needed="$(($(wc -c < "$DATABASE_PATH") * 3 / 1024 + 51200))"
+  available="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }')"
+  [ "$available" -gt "$needed" ] || fail "espaço insuficiente em $BACKUP_DIR: há $available kB e o backup pede $needed kB"
+
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   temporary="$BACKUP_DIR/.tmp-$stamp-$$.db"
   target="$BACKUP_DIR/pokemart-$stamp.db.gz"

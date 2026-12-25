@@ -1,0 +1,61 @@
+<svg
+  [attr.viewBox]="viewBox"
+  preserveAspectRatio="xMidYMax slice"
+  shape-rendering="crispEdges"
+  focusable="false"
+>
+  @for (layer of sky; track layer.color) {
+    <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+  }
+  <path [attr.d]="stars" [attr.fill]="world.star" />
+  @for (layer of skyline; track layer.color) {
+    <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+  }
+  @for (cloud of clouds; track cloud.place) {
+    <g class="cloud" [style.--drift]="cloud.drift">
+      <g [attr.transform]="cloud.place">
+        @for (layer of cloud.layers; track layer.color) {
+          <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+        }
+      </g>
+    </g>
+  }
+
+  @for (layer of plaza; track layer.color) {
+    <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+  }
+  @for (brick of bricks; track $index) {
+    <path
+      [attr.d]="brick.d"
+      [attr.stroke]="brick.color"
+      [attr.stroke-width]="brick.size"
+      [attr.stroke-dasharray]="brick.dash"
+    />
+  }
+  @for (house of houses; track house.place) {
+    <g class="house" [attr.transform]="house.place">
+      @for (layer of house.layers; track $index) {
+        <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+      }
+    </g>
+  }
+  @for (glow of glows; track glow; let i = $index) {
+    <path class="glow" [attr.d]="glow" [attr.fill]="world.lantern" [style.--i]="i % 4" />
+  }
+  @for (layer of props; track layer.color) {
+    <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+  }
+
+  @for (actor of couple; track actor.place; let i = $index) {
+    <g class="actor" [attr.transform]="actor.place">
+      @for (layer of actor.body; track layer.color) {
+        <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+      }
+      <g class="blink" [style.--i]="i">
+        @for (layer of actor.eyelids; track layer.color) {
+          <path [attr.d]="layer.d" [attr.fill]="layer.color" />
+        }
+      </g>
+    </g>
+  }
+</svg>

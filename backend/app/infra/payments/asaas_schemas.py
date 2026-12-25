@@ -41,8 +41,9 @@ class AsaasPaymentList(_AsaasModel):
 
 
 class AsaasPixQrCode(_AsaasModel):
-    encoded_image: Annotated[str, Field(alias="encodedImage", min_length=1)]
-    payload: Annotated[str, Field(min_length=1)]
+    # Vai para o banco: o tamanho é o de um QR Code com muita folga, e não o que o gateway quiser mandar.
+    encoded_image: Annotated[str, Field(alias="encodedImage", min_length=1, max_length=256 * 1024)]
+    payload: Annotated[str, Field(min_length=1, max_length=4096)]
     expiration_date: Annotated[datetime, Field(alias="expirationDate"), AfterValidator(_to_utc)]
 
 

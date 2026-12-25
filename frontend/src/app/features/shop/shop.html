@@ -1,22 +1,60 @@
 <div class="awning" aria-hidden="true"></div>
 <section class="page shop" aria-labelledby="shop-title">
   <header class="intro">
-    <h2 id="shop-title" pmSpringIn class="text-display">Lojinha</h2>
+    <h2 id="shop-title" class="text-display">Lojinha</h2>
     <p class="text-body-lg">
       Escolha um presente e dê o pedaço que quiser: um botão do sofá, meia air fryer ou o pacote
-      completo. É tudo simbólico, o valor vai direto para John &amp; Laila.
+      completo. É tudo simbólico, o valor vai direto para John &amp; Laila (e o resto vira história
+      para contar na festa).
     </p>
   </header>
 
+  <aside pmSpringIn class="poster" data-testid="installments-poster" aria-labelledby="poster-title">
+    <div class="poster-stamp" aria-hidden="true">
+      <span class="stamp-kicker">ATÉ</span>
+      <span class="stamp-num">{{ maxInstallments() }}x</span>
+      <span class="stamp-foot">SEM JUROS</span>
+    </div>
+    <div class="poster-copy">
+      <p class="poster-ribbon">
+        <pm-icon name="star" />
+        Zero acréscimo
+      </p>
+      <h3 id="poster-title">PARCELE EM ATÉ {{ maxInstallments() }}x SEM JUROS!</h3>
+      <p class="poster-sub">
+        No cartão de crédito, sem acréscimo — os noivos assumem os juros para você caprichar no
+        presente (ou pague à vista no Pix).
+      </p>
+    </div>
+    <pm-couple class="poster-couple" pose="cheer" />
+  </aside>
+
   @switch (store.status()) {
     @case ('ready') {
-      <nav class="aisles" aria-label="Seções da lojinha">
-        @for (section of store.sections(); track section.category.id) {
-          <a [routerLink]="[]" [fragment]="'secao-' + section.category.id">
-            {{ section.category.name }}
-          </a>
+      <div class="toolbar">
+        <nav class="aisles" aria-label="Seções da lojinha" (focusin)="showAisle($event)">
+          @for (section of store.sections(); track section.category.id) {
+            <a
+              [href]="'/#secao-' + section.category.id"
+              (click)="jumpToCategory($event, section.category.id)"
+            >
+              {{ section.category.name }}
+            </a>
+          }
+        </nav>
+
+        @if (hasCheapest()) {
+          <button
+            type="button"
+            pmPressSpring
+            class="broke-pill"
+            data-testid="broke-mode"
+            (click)="openBroke()"
+          >
+            <span>💸 Tô sem dinheiro <small>(presente mais barato)</small></span>
+          </button>
         }
-      </nav>
+      </div>
 
       @for (section of store.sections(); track section.category.id) {
         <section
@@ -31,7 +69,7 @@
             </h3>
             <p>{{ section.category.tagline }}</p>
           </div>
-          <ul pmStaggerList class="goods">
+          <ul class="goods">
             @for (item of section.items; track item.id) {
               <li>
                 <app-item-card [item]="item" (choose)="choose($event)" />
@@ -42,12 +80,13 @@
       }
     }
     @case ('error') {
-      <div class="closed">
-        <p class="text-body-lg" role="alert">{{ store.error()?.message }}</p>
-        <button pmButton type="button" variant="tonal" (click)="store.load()">
-          Tentar de novo
-        </button>
-      </div>
+      <pm-pixel-frame class="closed" tone="paper">
+        <div role="alert">
+          <p class="closed-title">A loja fechou para balanço.</p>
+          <p>{{ store.error()?.message }}</p>
+        </div>
+        <button pmButton type="button" (click)="store.load()">Tentar de novo</button>
+      </pm-pixel-frame>
     }
     @default {
       <p class="sr-only" role="status">Abrindo a lojinha...</p>
@@ -61,3 +100,4 @@
 </section>
 
 <app-item-dialog [item]="selected()" [(open)]="choosing" (placed)="onPlaced($event)" />
+<app-broke-dialog [(open)]="brokeOpen" />

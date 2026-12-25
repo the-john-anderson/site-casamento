@@ -1,0 +1,255 @@
+/* O teste e o leitor de tela enxergam o diálogo pelo elemento; o layout, não. */
+.survival {
+  display: contents;
+}
+
+.body {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Caixa de diálogo clássica de RPG: papel claro, tinta forte e indicador de fala. */
+.rpg-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 3px solid var(--pm-ink);
+  border-radius: 0.5rem 1.5rem 0.5rem 1.5rem;
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  box-shadow: var(--elevation-2);
+}
+
+.vendor-badge {
+  --icon-size: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-sm);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.rpg-copy {
+  min-width: 0;
+}
+
+.rpg-text {
+  position: relative;
+  font-size: 0.96875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.rpg-ghost {
+  display: block;
+  visibility: hidden;
+}
+
+.rpg-typed {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rpg-typed[data-typing]::after {
+    content: ' ▾';
+    color: var(--md-tertiary-container);
+    animation: cursor-blink 0.6s steps(2, jump-none) infinite;
+  }
+}
+
+@keyframes cursor-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-card);
+  background: var(--md-surface-container);
+  box-shadow: var(--elevation-1);
+}
+
+.pick-shelf {
+  display: grid;
+  place-items: end center;
+  height: 5.25rem;
+  padding: 0.5rem 0.25rem 10px;
+  border: 2px solid var(--pm-ink);
+  border-radius: 1.25rem 0.5rem 1.25rem 0.5rem;
+  background:
+    linear-gradient(#8a5a34 0 3px, #5d3820 3px) bottom / 100% 10px no-repeat,
+    linear-gradient(var(--pm-sky-2) 0 45%, var(--pm-sky-3) 45% 75%, var(--pm-sky-4) 75%);
+}
+
+.pick-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.pick-badge {
+  padding: 0.125rem 0.5rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+}
+
+.pick-info h3 {
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+
+.pick-ref {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+}
+
+.pick-ref strong {
+  color: var(--md-on-surface);
+}
+
+.ties {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ties-label {
+  color: var(--md-on-surface-variant);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.ties-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.in-bag-note {
+  --icon-size: 1.125rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 2px solid var(--md-secondary);
+  border-radius: var(--shape-md);
+  background: color-mix(in oklab, var(--md-secondary-container) 70%, var(--md-surface));
+  color: var(--md-on-secondary-container);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+.in-bag-note pm-icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.honesty {
+  --icon-size: 1.375rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--pm-ink);
+  border-radius: var(--shape-field);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.honesty pm-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--md-primary);
+}
+
+.honesty-main {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.honesty-bonus {
+  margin-top: 0.25rem;
+  font-size: var(--text-caption);
+}
+
+.actions {
+  display: grid;
+  flex: 1;
+  gap: 0.75rem;
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 2px solid var(--md-error);
+  border-radius: var(--shape-md);
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.confirm {
+  flex: 1;
+  min-width: 13rem;
+}
+
+/* No celular a plaquinha monta na borda: o valor precisa aparecer sem rolar. */
+@media (width < 26rem) {
+  .rpg-box {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+    margin-top: 0.875rem;
+    padding-block: 0 0.75rem;
+  }
+
+  .vendor-badge {
+    --icon-size: 1.125rem;
+    flex-direction: row;
+    justify-self: start;
+    margin-top: -1rem;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .rpg-text {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  .buttons button {
+    flex: 1;
+  }
+}

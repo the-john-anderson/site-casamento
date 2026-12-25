@@ -161,7 +161,9 @@ async def test_an_expired_customer_step_never_charges(shop: Production) -> None:
 def _worker(world: World, api: FakeHttp) -> EmailOutboxWorker:
     service = ResendEmailService(client=api.client(), api_key=SecretStr("re_chave"), sender="a@example.com")
     composer = ThemedEmailComposer(couple_emails=("john@example.com",))
-    return EmailOutboxWorker(outbox=world.outbox, orders=world.orders, composer=composer, service=service)
+    return EmailOutboxWorker(
+        outbox=world.outbox, orders=world.orders, composer=composer, service=service, order_locks=world.order_locks
+    )
 
 
 async def _make_due(world: World) -> None:

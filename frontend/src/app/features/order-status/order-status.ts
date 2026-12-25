@@ -13,14 +13,14 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import { ApiClient } from '../../core/api/api-client';
-import { toApiError } from '../../core/api/api-error';
-import { type OrderStatus as Status } from '../../core/api/models';
+import { type ImmortalTierId, type OrderView } from '../../core/api/models';
 import { type OrderWatch, OrderWatcher } from '../../core/api/order-watcher';
 import { BrlPipe } from '../../core/money/brl.pipe';
 import { ActiveOrderStore } from '../../core/state/active-order.store';
 import { CatalogStore } from '../../core/state/catalog.store';
 import { MochilaStore } from '../../core/state/mochila.store';
-import { Button, Icon, type IconName, PixelFrame, Progress } from '../../shared';
+import { Button } from '../../shared';
+import { PayIcon, type PayIconName } from '../mochila/pay-icon';
 import { LevelUp } from './level-up';
 import { PixPayment } from './pix-payment';
 
@@ -28,44 +28,76 @@ import { PixPayment } from './pix-payment';
 export const LATE_CODE_MS = 60_000;
 
 interface Ending {
-  readonly icon: IconName;
+  readonly icon: PayIconName;
   readonly title: string;
   readonly text: string;
   readonly retry: boolean;
 }
 
-const ENDINGS: Readonly<Record<Exclude<Status, 'pending' | 'paid'>, Ending>> = {
-  declined: {
-    icon: 'card',
-    title: 'O pagamento não passou',
-    text: 'O banco recusou e nada foi cobrado. Seus presentes continuam na Mochila: tente outro cartão ou o Pix.',
-    retry: true,
-  },
-  expired: {
-    icon: 'refresh',
-    title: 'O Pix fugiu!',
-    text: 'O prazo para pagar acabou e nada foi cobrado. Seus presentes continuam na Mochila: é só gerar outro Pix.',
-    retry: true,
-  },
-  refunded: {
-    icon: 'heart',
-    title: 'Pagamento devolvido',
-    text: 'O valor voltou para você e o recado saiu do mural. O carinho a gente guarda. Dúvidas? Fale com John ou Laila.',
-    retry: false,
-  },
-};
 const MISSING: Ending = {
   icon: 'lock',
   title: 'Pedido não encontrado',
-  text: 'Por segurança, um pedido só abre no navegador em que foi feito. Se você já pagou, fique tranquilo: a confirmação chega por e-mail.',
+  text: 'Por segurança, um pedido só pode ser consultado no navegador em que foi feito. Se você já pagou, o recibo chega por e-mail assim que o pagamento é confirmado.',
   retry: false,
 };
 
+const TIER_NAMES: Readonly<Record<Exclude<ImmortalTierId, 'none'>, string>> = {
+  common: 'Recado Comum',
+  gold: 'Recado Imortal Dourado',
+  legendary: 'Modo Lendário',
+};
+
+function endingFor({ status, method, immortal_tier }: OrderView): Ending | null {
+  switch (status) {
+    case 'pending':
+    case 'paid':
+      return null;
+    case 'declined':
+      return {
+        icon: 'alert',
+        title: 'Pagamento não autorizado',
+        text: 'O pagamento não foi autorizado e nada foi cobrado. Os presentes continuam na sua Mochila para você tentar novamente com cartão ou Pix.',
+        retry: true,
+      };
+    case 'expired':
+      if (method === 'credit_card') {
+        return {
+          icon: 'alert',
+          title: 'Pagamento não confirmado',
+          text: 'A operadora do cartão não confirmou este pagamento, e o pedido foi encerrado. Os presentes continuam na sua Mochila para você tentar novamente com cartão ou Pix.',
+          retry: true,
+        };
+      }
+      return {
+        icon: 'clock',
+        title: 'Prazo do Pix expirado',
+        text: 'Não recebemos o pagamento dentro do prazo. Não pague mais este código. Se você já pagou, não pague de novo: a confirmação pode demorar, e o recibo chega por e-mail. Se não pagou, os presentes continuam na sua Mochila para você gerar um novo código Pix.',
+        retry: true,
+      };
+    case 'refunded':
+      return {
+        icon: 'refund',
+        title: 'Pagamento estornado',
+        text: [
+          'O valor foi devolvido pelo mesmo meio de pagamento.',
+          method === 'credit_card'
+            ? 'No cartão, ele aparece na fatura conforme o prazo da operadora.'
+            : '',
+          immortal_tier === 'none' ? '' : 'O recado deste pedido foi removido do mural.',
+          'Em caso de dúvida, fale com John ou Laila.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        retry: false,
+      };
+  }
+}
+
 @Component({
   selector: 'app-order-status',
-  imports: [BrlPipe, Button, Icon, LevelUp, PixelFrame, PixPayment, Progress, RouterLink],
+  imports: [BrlPipe, Button, LevelUp, PayIcon, PixPayment, RouterLink],
   templateUrl: './order-status.html',
-  styleUrl: './order-status.css',
+  styleUrls: ['../mochila/payment-surface.css', './order-status.css'],
 })
 export class OrderStatus {
   /** Vem da rota `/pedido/:id`. */
@@ -86,15 +118,15 @@ export class OrderStatus {
   /** O pagamento caiu agora, ou o convidado ainda não tinha visto que caiu. */
   protected readonly fresh = signal(false);
   protected readonly ending = computed<Ending | null>(() => {
-    const status = this.order()?.status;
-    if (status === undefined) {
-      return this.closed() && this.error()?.kind === 'not-found' ? MISSING : null;
+    const order = this.order();
+    if (order) {
+      return endingFor(order);
     }
-    return status === 'pending' || status === 'paid' ? null : ENDINGS[status];
+    return this.closed() && this.error()?.kind === 'not-found' ? MISSING : null;
   });
 
   protected readonly simulating = signal(false);
-  protected readonly simulateError = signal<string | null>(null);
+  protected readonly simulateFailed = signal(false);
 
   private readonly missingCode = computed(() => {
     const order = this.order();
@@ -155,6 +187,12 @@ export class OrderStatus {
     });
   }
 
+  protected tierName(tier: Exclude<ImmortalTierId, 'none'>): string {
+    return (
+      this.catalog.catalog()?.immortal_tiers.find(({ id }) => id === tier)?.name ?? TIER_NAMES[tier]
+    );
+  }
+
   /** Sem código não há como pagar este pedido: a Mochila pode virar outro sem risco de pagar dois. */
   protected async startOver(): Promise<void> {
     this.activeOrder.discard(this.id());
@@ -172,12 +210,12 @@ export class OrderStatus {
       return;
     }
     this.simulating.set(true);
-    this.simulateError.set(null);
+    this.simulateFailed.set(false);
     try {
       await this.api.simulatePayment(orderId);
       await this.watch()?.refresh();
-    } catch (cause) {
-      this.simulateError.set(toApiError(cause).message);
+    } catch {
+      this.simulateFailed.set(true);
     } finally {
       this.simulating.set(false);
     }

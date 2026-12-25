@@ -2,10 +2,12 @@ import { Component, computed, inject, Service, signal } from '@angular/core';
 
 import { type CatalogItem } from '../../core/api/models';
 import { AudioService } from '../../core/audio/audio-service';
+import { OWN_SOUNDS } from '../../core/audio/own-sounds';
 import { BrlPipe } from '../../core/money/brl.pipe';
 import { CatalogStore } from '../../core/state/catalog.store';
 import { MochilaStore } from '../../core/state/mochila.store';
 import { Button, SpringIn, Sprite } from '../../shared';
+import { BagFocus } from './bag-focus';
 
 /** A oferta aparece uma vez por visita: aceita ou recusada, não volta. */
 @Service()
@@ -43,10 +45,11 @@ export class UpsellState {
 @Component({
   selector: 'app-upsell-offer',
   imports: [BrlPipe, Button, SpringIn, Sprite],
+  viewProviders: [OWN_SOUNDS],
   template: `
     @if (upsell.offer(); as item) {
       <aside pmSpringIn aria-labelledby="upsell-title" data-testid="upsell">
-        <pm-sprite [file]="item.sprite" [size]="64" />
+        <pm-sprite [name]="item.sprite" [size]="64" />
         <div class="pitch">
           <h2 id="upsell-title">Já que você está no caixa...</h2>
           <p>
@@ -57,9 +60,7 @@ export class UpsellState {
           <button pmButton type="button" variant="tonal" (click)="accept(item)">
             Levar por <span class="font-body font-bold">{{ item.price | brl }}</span>
           </button>
-          <button pmButton type="button" variant="outlined" (click)="upsell.refuse()">
-            Hoje não
-          </button>
+          <button pmButton type="button" variant="outlined" (click)="refuse()">Hoje não</button>
         </div>
       </aside>
     }
@@ -99,10 +100,18 @@ export class UpsellState {
 export class UpsellOffer {
   protected readonly upsell = inject(UpsellState);
   private readonly audio = inject(AudioService);
+  private readonly focus = inject(BagFocus);
 
   protected accept(item: CatalogItem): void {
     if (this.upsell.accept(item)) {
-      this.audio.playAddToBag();
+      this.audio.play('add-to-bag');
     }
+    this.focus.toTitle();
+  }
+
+  protected refuse(): void {
+    this.audio.play('back');
+    this.upsell.refuse();
+    this.focus.toTitle();
   }
 }

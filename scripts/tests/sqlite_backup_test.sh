@@ -37,6 +37,20 @@ status=0
 [ ! -e "$DATABASE_PATH" ] || die "o backup criou um banco vazio"
 pass "banco ausente"
 
+# Disco quase cheio: melhor ficar sem a cópia de hoje do que travar o banco do site, que divide o mesmo disco.
+sqlite3 "$DATABASE_PATH" 'CREATE TABLE cheio (id INTEGER);'
+mkdir "$WORK/bin"
+printf '%s\n' '#!/bin/sh' 'echo "Filesystem 1024-blocks Used Available Capacity Mounted on"' \
+  'echo "/dev/x 100000 99000 1000 99% /"' >"$WORK/bin/df"
+chmod +x "$WORK/bin/df"
+status=0
+PATH="$WORK/bin:$PATH" "$SCRIPT" 2>"$WORK/erro" || status=$?
+[ "$status" -ne 0 ] || die "o backup começou sem espaço em disco"
+grep -q 'espaço insuficiente' "$WORK/erro" || die "a falta de espaço não foi explicada"
+[ "$(count)" -eq 0 ] && [ "$(leftovers)" -eq 0 ] || die "sobrou arquivo de um backup que nem começou"
+rm "$DATABASE_PATH"
+pass "disco quase cheio"
+
 # Escrita contínua em WAL; cada transação grava duas linhas, então a contagem é sempre par num backup consistente.
 sqlite3 "$DATABASE_PATH" 'PRAGMA journal_mode=WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, body TEXT);' >/dev/null
 touch "$WORK/escrevendo"
